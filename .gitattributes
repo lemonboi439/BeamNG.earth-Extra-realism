@@ -1,0 +1,2 @@
+dist49/*.exe filter=lfs diff=lfs merge=lfs -text
+dist49-next/*.exe filter=lfs diff=lfs merge=lfs -text
