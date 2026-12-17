@@ -1,0 +1,441 @@
+On branch extra-realism-1.14
+You have unmerged paths.
+  (fix conflicts and run "git commit")
+  (use "git merge --abort" to abort the merge)
+
+Changes to be committed:
+	modified:   .gitattributes
+	modified:   CHANGELOG.md
+	modified:   README.md
+	modified:   SOURCES.md
+	modified:   VERSION
+	modified:   apppaths.py
+	modified:   docs/ADDONS.md
+	modified:   docs/ARCHITECTURE.md
+	modified:   docs/HOSTING.md
+	new file:   docs/LOCALIZATION.md
+	modified:   enginepatch_terfast.py
+	new file:   localization.py
+	modified:   mod/beamng_earth/art/beamngEarth/detail_ground.dds
+	modified:   mod/beamng_earth/levels/beamng_earth/art/shapes/beamngEarth/buildings.materials.json
+	modified:   mod/beamng_earth/levels/beamng_earth/art/terrains/main.materials.json
+	new file:   mod/beamng_earth/locales/translations/de_DE/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/en-US/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/es_419/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/es_ES/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/fr_FR/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/ja_JP/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/ko_KR/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/pl_PL/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/pt_BR/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/pt_PT/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/ru_RU/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/zh_Hans/beamngEarth.translations.json
+	new file:   mod/beamng_earth/locales/translations/zh_Hant/beamngEarth.translations.json
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/airtraffic.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/api.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/banner.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/beammp.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/enginepatches.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/farfield.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/finder.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/frameprofile_ui.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/gps.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/groundcover.lua
+	new file:   mod/beamng_earth/lua/ge/extensions/beamngEarth/i18n.lua
+	new file:   mod/beamng_earth/lua/ge/extensions/beamngEarth/i18nReadable.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/levelinfo.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/loadprogress.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/mpsession.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/net.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/parking.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/plumes.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/profiler.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/profiler_ui.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/report.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/reportsend.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/satmat.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/speedtraps.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/srvrestart.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/terrain.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/townsigns.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/ui.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/weather.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/winter.lua
+	modified:   mod/beamng_earth/lua/ge/extensions/core/input/actions/beamngEarth.json
+	modified:   mod/beamng_earth/ui/modules/apps/BeamNGEarthAltitude/app.js
+	modified:   mod/beamng_earth/ui/modules/apps/BeamNGEarthAltitude/app.json
+	modified:   mod/beamng_earth/ui/modules/apps/BeamNGEarthBanner/app.json
+	modified:   mod/beamng_earth/ui/modules/apps/BeamNGEarthCredits/app.json
+	modified:   mod/beamng_earth/ui/modules/apps/BeamNGEarthStatus/app.json
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/EarthMap.vue
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/EarthMap3d.vue
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/EarthSettings.vue
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/EarthSettingsSide.vue
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/EarthWelcome.vue
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/contributors.js
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/earthRestart.js
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/earthServers.js
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/i18n.js
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/i18nCore.js
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/i18nReadable.js
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/index.js
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/catalogs.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/de-DE.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/en.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/es-419.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/es-ES.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/fr-FR.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/ja-JP.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/ko-KR.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/pl-PL.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/pt-BR.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/pt-PT.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/ru-RU.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/zh-Hans.json
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/locales/zh-Hant.json
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/mainMenuTile.js
+	new file:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/mapMessages.js
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/mapaircraft.js
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/mapplants.js
+	modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/mapsearch.js
+	modified:   mod/tests/fixtures/exp_defaults.json
+	modified:   mod/tests/test_airconsent.mjs
+	modified:   mod/tests/test_api.lua
+	modified:   mod/tests/test_banner.lua
+	modified:   mod/tests/test_beammp.lua
+	modified:   mod/tests/test_core_stubbed.lua
+	modified:   mod/tests/test_enginepatches.lua
+	modified:   mod/tests/test_farfield.lua
+	new file:   mod/tests/test_farfield_counter.lua
+	new file:   mod/tests/test_farfield_cover.lua
+	new file:   mod/tests/test_farfield_failedadd.lua
+	new file:   mod/tests/test_farfield_sliced.lua
+	new file:   mod/tests/test_i18n.lua
+	new file:   mod/tests/test_i18n.mjs
+	modified:   mod/tests/test_mapsearch.mjs
+	modified:   mod/tests/test_mapstops.mjs
+	modified:   mod/tests/test_mpsession.lua
+	modified:   mod/tests/test_navgraph.lua
+	modified:   mod/tests/test_parking.lua
+	modified:   mod/tests/test_places.lua
+	modified:   mod/tests/test_plumes.lua
+	modified:   mod/tests/test_propdistance.lua
+	modified:   mod/tests/test_report.lua
+	modified:   mod/tests/test_roadgeo.lua
+	modified:   mod/tests/test_roads.lua
+	modified:   mod/tests/test_satmat_layer.lua
+	modified:   mod/tests/test_settings.lua
+	modified:   mod/tests/test_srvrestart.lua
+	new file:   mod/tests/test_surface_core.lua
+	modified:   mod/tests/test_surface_layers.lua
+	modified:   mod/tests/test_townsigns.lua
+	modified:   mod/tests/test_trees.lua
+	new file:   mod/tests/test_trees_frame.lua
+	modified:   mod/tests/test_ui_lifecycle.mjs
+	modified:   mod/tests/test_winter.lua
+	modified:   modtextures.py
+	new file:   native/earthfast/src/demledger.rs
+	modified:   native/earthfast/src/dm.rs
+	modified:   native/earthfast/src/lib.rs
+	new file:   native/earthfast/src/pyin.rs
+	modified:   native/earthfast/src/roadshape/surface.rs
+	new file:   native/earthfast/src/species.rs
+	modified:   native/roadscan/src/main.rs
+	modified:   native/roadscan/src/rank.rs
+	modified:   native/roadscan/src/report.rs
+	modified:   server/addonrun.py
+	new file:   server/admit.py
+	modified:   server/airportgrade.py
+	modified:   server/airports.py
+	new file:   server/airportsmooth.py
+	modified:   server/bcortho.py
+	modified:   server/bdtopo.py
+	modified:   server/blockcache.py
+	modified:   server/blockworker.py
+	modified:   server/budget.py
+	modified:   server/busstations.py
+	modified:   server/childenv.py
+	modified:   server/cip.py
+	modified:   server/credits.py
+	modified:   server/dem.py
+	new file:   server/demledger.py
+	modified:   server/earthargs.py
+	modified:   server/earthfast.abi3.so
+	new file:   server/ecoregion.py
+	new file:   server/ecoregions_2017.json
+	new file:   server/ecoregions_2017_0p05.png
+	modified:   server/embankfield.py
+	modified:   server/evchargers.py
+	modified:   server/fast.py
+	modified:   server/gasstations.py
+	modified:   server/germanroads.py
+	modified:   server/gradesep.py
+	modified:   server/imagery.py
+	modified:   server/jobtrace.py
+	modified:   server/junctions.py
+	modified:   server/l0roads.py
+	modified:   server/lanesections.py
+	new file:   server/leaftype.py
+	new file:   server/leaftype_2019.png
+	modified:   server/lidarz.py
+	modified:   server/liveaudio.py
+	modified:   server/mapdata.py
+	modified:   server/maptiles.py
+	modified:   server/memwatch.py
+	modified:   server/mtarchive.py
+	modified:   server/natural.py
+	modified:   server/netfetch.py
+	modified:   server/osmtagshards.py
+	modified:   server/overture.py
+	modified:   server/paintlist.py
+	modified:   server/picnic.py
+	modified:   server/picnicsource.py
+	new file:   server/placedetails.py
+	modified:   server/polardem.py
+	modified:   server/pools.py
+	modified:   server/protocol_table.json
+	modified:   server/railtags.py
+	modified:   server/revisit.py
+	modified:   server/roadcorners.py
+	modified:   server/roadlanes.py
+	modified:   server/roadlayercache.py
+	modified:   server/roads.py
+	modified:   server/roadshape.py
+	modified:   server/roadsurf3.py
+	modified:   server/roadsys.py
+	modified:   server/roadz.py
+	modified:   server/runtimeprofiler.py
+	modified:   server/runwaygeom.py
+	modified:   server/selfupdate.py
+	modified:   server/sharehelper.py
+	modified:   server/shells.py
+	modified:   server/signcontext.py
+	modified:   server/signplacement.py
+	new file:   server/smallorder.py
+	modified:   server/speedsigns.py
+	modified:   server/stackdump.py
+	new file:   server/staticmaps.py
+	modified:   server/streetfront.py
+	modified:   server/surface.py
+	new file:   server/tests/_recstore.py
+	new file:   server/tests/demledger_ref.py
+	modified:   server/tests/fargeo_content.py
+	new file:   server/tests/fixtures/ign_wfs_pages.json
+	modified:   server/tests/fixtures/otto_wyoming.md
+	modified:   server/tests/fixtures/otto_wyoming.npz
+	modified:   server/tests/modsim.py
+	modified:   server/tests/roadgeo_content.py
+	modified:   server/tests/test_addonrun.py
+	new file:   server/tests/test_admit.py
+	modified:   server/tests/test_airportgrade.py
+	modified:   server/tests/test_airports.py
+	new file:   server/tests/test_airportsmooth.py
+	new file:   server/tests/test_base_refresh_backoff.py
+	modified:   server/tests/test_bdtopo.py
+	modified:   server/tests/test_blockworker.py
+	modified:   server/tests/test_budget.py
+	new file:   server/tests/test_build_leaftype_cci.py
+	modified:   server/tests/test_busstations.py
+	modified:   server/tests/test_busstations_native.py
+	new file:   server/tests/test_c1_plus.py
+	new file:   server/tests/test_c2a.py
+	new file:   server/tests/test_c2b1.py
+	new file:   server/tests/test_cache_pruning.py
+	new file:   server/tests/test_cache_pruning_attack.py
+	new file:   server/tests/test_check_locales_tool.py
+	modified:   server/tests/test_cip_pin.py
+	modified:   server/tests/test_cli_default.py
+	modified:   server/tests/test_deck_ground.py
+	new file:   server/tests/test_demledger.py
+	new file:   server/tests/test_ecoregion.py
+	modified:   server/tests/test_endpoint_session.py
+	modified:   server/tests/test_enginepatch_terfast.py
+	modified:   server/tests/test_env_keys.py
+	modified:   server/tests/test_far_owner_races.py
+	modified:   server/tests/test_far_pads_key.py
+	modified:   server/tests/test_fargeo.py
+	modified:   server/tests/test_fast.py
+	modified:   server/tests/test_footbridges.py
+	modified:   server/tests/test_gcpatch_sigs.py
+	new file:   server/tests/test_gen_seam.py
+	modified:   server/tests/test_genground_far.py
+	modified:   server/tests/test_german_roads.py
+	new file:   server/tests/test_gradesep_kept.py
+	modified:   server/tests/test_guardrails.py
+	new file:   server/tests/test_i18n_readable.py
+	new file:   server/tests/test_ign_fault_timing.py
+	modified:   server/tests/test_imagery.py
+	modified:   server/tests/test_integration_drive.py
+	modified:   server/tests/test_jobtrace.py
+	new file:   server/tests/test_jobtrace_cpu.py
+	new file:   server/tests/test_jobtrace_mapstats.py
+	new file:   server/tests/test_jobtrace_sites.py
+	modified:   server/tests/test_jobtrace_tool.py
+	new file:   server/tests/test_junction_cuts_bits.py
+	new file:   server/tests/test_lane_context_memo.py
+	modified:   server/tests/test_launcher_packaging.py
+	modified:   server/tests/test_launcher_update.py
+	new file:   server/tests/test_leaftype.py
+	new file:   server/tests/test_lidarz_builder.py
+	new file:   server/tests/test_localization.py
+	modified:   server/tests/test_manifestfreeze.py
+	modified:   server/tests/test_mapdata.py
+	modified:   server/tests/test_merge_signs.py
+	modified:   server/tests/test_mod_textures.py
+	modified:   server/tests/test_mpshare.py
+	new file:   server/tests/test_mtarchive_trace.py
+	modified:   server/tests/test_natural.py
+	modified:   server/tests/test_netfetch.py
+	modified:   server/tests/test_osm_tag_shards.py
+	modified:   server/tests/test_osmtags.py
+	new file:   server/tests/test_picnic_pending.py
+	new file:   server/tests/test_place_details.py
+	new file:   server/tests/test_plan_wait_trace.py
+	modified:   server/tests/test_plancache.py
+	modified:   server/tests/test_polardem.py
+	modified:   server/tests/test_portcheck.py
+	modified:   server/tests/test_protocol_agreement.py
+	new file:   server/tests/test_railtags_highway.py
+	modified:   server/tests/test_reportsend.py
+	new file:   server/tests/test_repro_tq334.py
+	modified:   server/tests/test_restart.py
+	modified:   server/tests/test_revisit_scopes.py
+	modified:   server/tests/test_roadcorners.py
+	modified:   server/tests/test_roadgeo.py
+	modified:   server/tests/test_roadsurf3.py
+	modified:   server/tests/test_roadsys.py
+	modified:   server/tests/test_roadz.py
+	modified:   server/tests/test_roadz_hk.py
+	modified:   server/tests/test_roadz_inputs.py
+	modified:   server/tests/test_rule_k2.py
+	new file:   server/tests/test_run_facts_tmp.py
+	modified:   server/tests/test_seacarve.py
+	modified:   server/tests/test_season.py
+	modified:   server/tests/test_selfupdate.py
+	modified:   server/tests/test_server.py
+	modified:   server/tests/test_shells.py
+	modified:   server/tests/test_skiramps.py
+	new file:   server/tests/test_small_batch_tq487.py
+	new file:   server/tests/test_smallorder.py
+	modified:   server/tests/test_snowcover.py
+	new file:   server/tests/test_species.py
+	new file:   server/tests/test_species_maps_sources.py
+	new file:   server/tests/test_split_keeps_built.py
+	new file:   server/tests/test_staticmaps.py
+	new file:   server/tests/test_store_closure.py
+	modified:   server/tests/test_street_frontages.py
+	modified:   server/tests/test_surface.py
+	new file:   server/tests/test_tail_trace.py
+	new file:   server/tests/test_take_faults.py
+	new file:   server/tests/test_tq410_passage_keys.py
+	new file:   server/tests/test_tq410_station_free_roads.py
+	new file:   server/tests/test_tq410_tunnel_raw_yards.py
+	new file:   server/tests/test_tq427_ttl_specs.py
+	new file:   server/tests/test_tq448_shed_memory.py
+	new file:   server/tests/test_tq456_c0.py
+	new file:   server/tests/test_tq460_import_lock.py
+	new file:   server/tests/test_tq510_s5b.py
+	new file:   server/tests/test_tq514_specs_race.py
+	new file:   server/tests/test_tq518_ranges_wait.py
+	new file:   server/tests/test_tq534_embank_presence.py
+	new file:   server/tests/test_tq537_process_fault_memos.py
+	new file:   server/tests/test_treegenus.py
+	modified:   server/tests/test_tunnellids.py
+	new file:   server/tests/test_xproc_local.py
+	modified:   server/threedmr.py
+	new file:   server/treegenus.py
+	new file:   server/treegenus_2020.npz
+	modified:   server/tunnellids.py
+	modified:   server/updates.py
+	modified:   server/xproc.py
+	modified:   tools/bake_area.py
+	modified:   tools/bldroadscan.py
+	modified:   tools/build_app.py
+	modified:   tools/build_cip.py
+	modified:   tools/build_decisions.py
+	new file:   tools/build_ecoregions.py
+	new file:   tools/build_leaftype.py
+	new file:   tools/build_leaftype_cci.py
+	modified:   tools/build_lidarz.py
+	modified:   tools/build_osm_tag_shards.py
+	new file:   tools/build_treegenus.py
+	new file:   tools/check_locales.py
+	new file:   tools/codekey_guard.sh
+	modified:   tools/compat_check.py
+	modified:   tools/count_dirsigns.py
+	modified:   tools/deckprobe3d.py
+	new file:   tools/gate_like_test.sh
+	modified:   tools/gcpatch/bngearth_cloudctl.c
+	modified:   tools/gcpatch/bngearth_sigscan.h
+	modified:   tools/gcpatch/bngearth_terfast.c
+	modified:   tools/gcpatch/bngearth_texkeep.c
+	modified:   tools/gcpatch/test_sigs.c
+	new file:   tools/gen_i18n_readable.mjs
+	modified:   tools/grade_metrics.py
+	modified:   tools/jobtrace_report.py
+	modified:   tools/make_detail_texture.py
+	modified:   tools/make_level_assets.py
+	modified:   tools/package.py
+	modified:   tools/portcheck/build.py
+	modified:   tools/portcheck/depmap.py
+	modified:   tools/portcheck/factcmp.py
+	modified:   tools/portcheck/farfail.py
+	new file:   tools/portcheck/geocmp.py
+	modified:   tools/portcheck/pcommon.py
+	modified:   tools/quality_gate.py
+	modified:   tools/rebasefar.py
+	modified:   tools/rebaseroads.py
+	modified:   tools/roadgeoprobe.py
+	modified:   tools/roadscan/buildtiles.py
+	modified:   tools/run_tests.py
+	modified:   tools/seamcheck.py
+	modified:   tools/shortcells.py
+	modified:   tools/teleport_time.py
+	modified:   tools/widecorpus/build.py
+	modified:   tools/widecorpus/common.py
+	new file:   tools/widecorpus/test_dem_cdn.py
+
+Unmerged paths:
+  (use "git add <file>..." to mark resolution)
+	both modified:   CREDITS.md
+	both modified:   launcher.py
+	both modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/core.lua
+	both modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/navgraph.lua
+	both modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/nightlights.lua
+	both modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/roads.lua
+	both modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/settings.lua
+	both modified:   mod/beamng_earth/lua/ge/extensions/beamngEarth/trees.lua
+	both modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/EarthSettingsBody.vue
+	both modified:   mod/beamng_earth/ui/ui-vue/mods/beamngEarth/earthSettingsStore.js
+	both modified:   mod/tests/test_nightlights.lua
+	both modified:   server/buildings.py
+	both modified:   server/cpupin.py
+	both modified:   server/earthd.py
+	both modified:   server/earthfast.pyd
+	both modified:   server/footbridges.py
+	both modified:   server/grading.py
+	both modified:   server/imagery_regional.py
+	both modified:   server/osmtags.py
+	both modified:   server/plancache.py
+	both modified:   server/srvrestart.py
+	both modified:   server/tests/golden/bake_formats.json
+	both modified:   server/tests/test_buildings.py
+	both modified:   server/tests/test_catchup.py
+	both modified:   server/tests/test_cpupin.py
+	both modified:   server/tests/test_credits.py
+	both modified:   server/tests/test_experimental.py
+	both modified:   server/tests/test_launcher_lifecycle.py
+	both modified:   server/tests/test_launcher_linux.py
+	both modified:   server/tests/test_maptiles.py
+	both modified:   server/tests/test_otto_bridge.py
+	both modified:   server/tests/test_threedmr.py
+	both modified:   server/tests/test_vegetation.py
+	both modified:   server/vegetation.py
+	both modified:   tools/profile_build.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	git_status.txt
+	git_status2.txt
+
