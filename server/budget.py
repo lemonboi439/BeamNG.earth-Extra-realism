@@ -31,7 +31,11 @@ SMALL_ROAD_PROCESSES = 2    # road-tile processes (earthd ROAD_PROCESSES; with o
 # 193 -> 361 m, on-route tiles late by 15.2 -> 3.8 s (median), the server's memory +1.9 GB (mean; peak 19.2 -> 21.9 GB),
 # its CPU the same; not on 16 threads, where the game's own frame rate beside them is not measured yet (2026-11-13).
 # The server's RAM limit caps them (earthd machine_profile: budget.desktop_sizes)
-ROAD_PROCESSES_BY_CPU = ((20, 32.0, 6), (12, 24.0, 4), (8, 16.0, 3))     # (threads at least, GB at least, processes)
+# Four and six road processes want 48 GB or more: with the game (6.5-7.5 GB), Windows and other programs open, a
+# 32 GB PC's server ran 4 road (6.0-6.8 GB), 3 block (4.5 GB) and 3 + 5 far-tile processes (11-13 GB) at 19-21 GB
+# and the system ran out of memory (server.log, 2026-12-17). There 3 road processes are kept (a 12-thread/6-core CPU;
+# the 4-process measurements above were game-less).
+ROAD_PROCESSES_BY_CPU = ((20, 48.0, 6), (16, 48.0, 4), (8, 16.0, 3))     # (threads at least, GB at least, processes)
 SMALL_FAR_K = 0.8           # the far field's refinement factors (farfield.K_TABLE) times this: 204 tiles for 332
 SMALL_FAR_TEX = 256         # px of the far tiles' textures at every level (512 from L2 on a desktop)
 ARENA_MAX = 2               # glibc malloc arenas a process (every profile): one per thread kept freed memory ...
@@ -368,6 +372,16 @@ def small_machine(gb=None):
 SMALL_FACTS_CELLS = 192         # roads._FACTS_MEM entries on a small machine (~24 cells; a Steam Deck: ~9 server processes)
 
 
+def facts_mem_kept(base):
+    """roads.FACTS_MEM_KEPT for `base` entries, scaled by ROAD_DETAIL's RAM allowance (roadsystemv3.ram_scale:
+    1.0 and unchanged when ROAD_DETAIL is unset/invalid; at least 64 entries)."""
+    import roadsystemv3
+    ram = roadsystemv3.ram_scale()
+    if ram == 1.0:
+        return base
+    return max(64, int(round(base * ram)))
+
+
 def shed_mb(is_small, gb, tier_=None, limit=None):
     """A worker's memory ceiling (SHED_MB) for the profile and the machine's RAM (GB, None unknown); 0: none.
     tier_: the lean tiers' own (tier()); a desktop's by the RAM limit (limit MB, None: limit_mb(gb); desktop_sizes)."""
@@ -458,6 +472,9 @@ def apply(is_small=None):
     if os.environ.get("BNGE_DEM_MEM_TILES"):        # (A/B: decoded DEM tiles kept per process)
         import dem
         dem.MEM_TILES = int(os.environ["BNGE_DEM_MEM_TILES"])
+    # Hyper-Realistic Roads System v3: ROAD_DETAIL scales the road facts cache (RAM control; unchanged when unset)
+    import roads
+    roads.FACTS_MEM_KEPT = facts_mem_kept(roads.FACTS_MEM_KEPT)
     # every machine: a desktop's server held 13-17 GB in its eleven processes (1-1.5 GB a worker, mostly freed memory
     # its 40-65 threads' arenas kept), next to the game; a 32 GB PC with 4 cores swapped (GitHub #496, 2026-10-30)
     _malloc_small()

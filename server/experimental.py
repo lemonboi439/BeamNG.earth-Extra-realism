@@ -67,9 +67,14 @@ FEATURES = (
     ("expDropRails", {"BNE_DROP_RAILS": "on"}, None),                     # droprails.enabled
     ("expEntranceFlares", {"BNE_ENTRANCE_FLARES": "on"}, None),           # roads.flares_enabled
     ("expPriorityStops", {"BNE_PRIORITY_STOPS": "on"}, None),             # furniture.PRIORITY_STOPS
-    ("expRoadBumps", {"BNE_BUMPS": "1"}, None),                           # bumps.SCALE
-    ("expRoughDirt", {"BNE_DIRT_BUMP": "1", "BNE_DIRT_BANK": "0.015"}, None),   # grading.DIRT_ROUGH / DIRT_BANK_M
-    ("expWearStrips", {"BNE_WEAR_STRIPS": "on"}, None),                   # roadwear.STRIPS_ON
+    # The four "unnatural" experimental switches removed per fork intent:
+    # ("expRoadBumps", {"BNE_BUMPS": "1"}, None),                           # bumps.SCALE
+    # ("expRoughDirt", {"BNE_DIRT_BUMP": "1", "BNE_DIRT_BANK": "0.015"}, None),   # grading.DIRT_ROUGH / DIRT_BANK_M
+    # ("expWearStrips", {"BNE_WEAR_STRIPS": "on"}, None),                   # roadwear.STRIPS_ON
+    ("expUKPavements", {"BNE_UK_PAVEMENTS": "on"}, None),                  # ukpavements: kerb, drain, cobbled options
+    ("expBikeLanes", {"BNE_BIKE_LANES": "on"}, None),                       # bikeways: painted bike lanes
+    ("expStreetFurniture", {"BNE_STREET_FURNITURE": "on"}, None),           # poles, signs, street furniture
+    ("expEnhancedDrains", {"BNE_ENHANCED_DRAINS": "on"}, None),              # improved drain inlets
     ("expGradeGuard", {"BNE_GRADE_GUARD": "on"}, None),                   # grading.GUARD_ON
     ("expTerrainBumps", {"BNE_TERRAIN_BUMPS": "on"}, None),               # grading.TERRAIN_BUMPS_ON
     ("expRoadFollow", {"BNE_ROAD_FOLLOW": "on"}, None),                   # grading.FOLLOW_ON

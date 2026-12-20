@@ -207,13 +207,22 @@ ONEWAY_STYLE = {"primary": 6.5, "secondary": 6.5, "tertiary": 4.0, "residential"
 # real streets have concrete sidewalks behind a curb and a double yellow centre line). Stock West
 # Coast USA materials. renderPriority: lower draws on top (WCUSA: lines 2-6, the asphalt strip 20).
 SIDEWALK = {"m": "sidewalk_concrete", "tl": 6.0, "p": 16, "w": 2.5}      # beyond the carriageway, city streets
-# Storm drain inlets: a metal grate in the gutter (Driver Training's m_metal_grid_drain), DRAIN_IN m
-# before the real end of each sidewalk run (one per corner, where real inlets sit) and every
-# DRAIN_EVERY m along long runs (each is a DecalRoad: kept to ~40 per city tile)
+# UK-style kerb and pavement options (BNE_UK_PAVEMENTS=on):
+UK_KERB = {"m": "bne_uk_kerb", "tl": 4.0, "p": 18, "w": 0.2, "h": 0.15}      # low UK kerb (15 cm)
+UK_PAVEMENT_STONE = {"m": "bne_uk_pavement_stone", "tl": 8.0, "p": 17, "w": 2.0} # block-paved street
+UK_CROSSWALK_STONE = {"m": "bne_uk_crosswalk", "tl": 6.0, "p": 15, "w": 0.8}    # zebra crossing stone
+# Enhanced storm drain inlets (BNE_ENHANCED_DRAINS=on):
+ENHANCED_DRAIN = {"m": "m_enhanced_drain", "tl": 3.0, "p": 13, "w": 0.6, "len": 1.2} # larger drain
+# Storm drain inlets: a metal grate in the gutter (Driver Training's m_metal_grid_drain), DRAIN_IN m before a
+# sidewalk run's end and every DRAIN_EVERY m along long runs.
 DRAIN = {"m": "m_metal_grid_drain", "tl": 2.0, "p": 12, "w": 0.45, "len": 1.0}
 DRAIN_IN, DRAIN_EVERY = 2.5, 90.0
 GUTTER = {"m": "gutter1", "tl": 8.0, "p": 14, "w": 0.5}                  # at the curb line
 LOW_GUTTER = {"m": "bne_eu_walk_concrete", "tl": 2.0, "p": 14, "w": .24, "layer": "gutter"}
+# Bike lanes (BNE_BIKE_LANES=on):
+BIKE_LANE_LEFT = {"m": "bne_bikelane", "tl": 8.0, "p": 15, "w": 1.5, "lr": "left"}   # left-side bike lane
+BIKE_LANE_RIGHT = {"m": "bne_bikelane", "tl": 8.0, "p": 15, "w": 1.5, "lr": "right"}  # right-side bike lane
+BIKE_LANE_DOUBLE = {"m": "bne_bikelane", "tl": 8.0, "p": 15, "w": 3.0, "lr": "both"} # double bike lane
 CENTRE = {"tl": 12.0, "p": 6, "w": 0.12, "gap": 0.12}                    # a double line: two lines this far from the centre
 EDGE_LINE = {"m": "line_white", "tl": 6.4, "p": 2, "w": 0.15, "inset": 0.3}
 # The asphalt's edge where no curb ends it: East Coast USA's decal (a ragged opaque edge of gravel and dirt fading
@@ -6663,8 +6672,8 @@ def section_lines(ex, feats, i, spec, pts, frame, lon, left_hand, country, ws):
         e for e in lines if e[0].get("kind") == "lane"]
 
 
-def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shift=None, defer_dashes=False, phase=0.,
-           lane_growth=None):
+def _extras_base(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shift=None, defer_dashes=False,
+                 phase=0., lane_growth=None):
     """The sidewalk / gutter / marking polylines of one road: [(look dict with m / tl / p, width, pts)].
     pts: its centreline (k, 3) in the anchor frame (a whole ground part: its broken lines' dashes start their cycle at
     its start, so they meet across tiles); lon: its longitude; country: ISO code (markings.style: the country's line
@@ -6929,6 +6938,113 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
 
 
 JOIN_GAP_M = 14.0       # sidewalk ends this close (and facing each other) are joined: a sharp corner / road merge
+
+
+_V3_PAINT_MATS = ("line_white", "line_yellow", "bne_line_red")
+
+
+def _v3_is_paint(look):
+    """Whether a road chunk look is paint (the markings ROAD_MARKING_DENSITY thins), not a walk, curb or edge decal."""
+    m = look.get("m")
+    if look.get("layer") in ("gutter", "edge"):
+        return False
+    if m in (SIDEWALK["m"], GUTTER["m"], LOW_GUTTER["m"], EDGE_DECAL["m"], GRASS_EDGE_DECAL["m"], "m_road_edge_dirt_grass",
+             "bne_edge_gravel"):
+        return False
+    if look.get("footway") is not None:
+        return False
+    return m in _V3_PAINT_MATS or look.get("kind") in ("centre", "lane", "edge", "kerb", "arrow", "text")
+
+
+def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shift=None, defer_dashes=False, phase=0.,
+           lane_growth=None, lat=None):
+    """_extras_base, plus the Hyper-Realistic Roads System v3 layer (roadsystemv3) while one of its spec variables is
+    set: UK red routes and kerb-side yellow/red lines, centre 'none' roads, merge/ahead arrows, STOP/A20 road text and
+    the deterministic ROAD_MARKING_DENSITY thinning of painted lines. Unset: _extras_base's output unchanged."""
+    import roadsystemv3
+    items = _extras_base(spec, pts, lon, left_hand, country, osm, ws, shift, defer_dashes, phase, lane_growth)
+    if not roadsystemv3.active():
+        return items
+    c = roadsystemv3.effective_country(country)
+    u = np.asarray(pts, np.float64)
+    if len(u) >= 2:
+        seg = np.hypot(np.diff(u[:, 0]), np.diff(u[:, 1]))
+        total = float(seg.sum())
+        key = (c, getattr(spec, "cls", ""), round(float(spec.width), 3), round(float(lon or 0.0), 5),
+               tuple(round(float(v), 3) for v in u[0, :2]), tuple(round(float(v), 3) for v in u[-1, :2]),
+               bool(getattr(spec, "oneway", False)), bool(getattr(spec, "urban", False)))
+    else:
+        total, key = 0.0, (c, getattr(spec, "cls", ""), round(float(spec.width), 3), round(float(lon or 0.0), 5))
+    wv = np.asarray(ws, np.float64) if ws is not None else float(spec.width)
+    half_w = np.asarray(wv) / 2.0
+    drive = max(2.0, float(spec.width) - 2.0 * edge_margin(spec))
+    try:
+        lanes = max(1, int(getattr(spec, "lanes", 0) or 1))
+    except (TypeError, ValueError):
+        lanes = 1
+    is_paved = getattr(spec, "kind", "") == "paved"
+    is_gb = c == "GB" and is_paved
+    if is_gb:
+        plan = roadsystemv3.uk_paint_plan(c, getattr(spec, "cls", ""), bool(getattr(spec, "urban", False)),
+                                          lon if lon is not None else 0.0, lat if lat is not None else 0.0, key,
+                                          width=spec.width)
+        if plan:
+            if plan.get("centre") == "none":
+                items = [it for it in items if it[0].get("kind") != "centre"]
+            kerb = plan.get("kerb")
+            if kerb:
+                red = kerb.endswith("red")
+                mat = roadsystemv3.RED_LINE_MATERIAL if red else "line_yellow"
+                double = kerb.startswith("double")
+                insets = (0.30, 0.42) if double else (0.32,)
+                look = {"m": mat, "tl": EDGE_LINE["tl"], "p": CENTRE["p"], "kind": "kerb"}
+                for side in (1, -1):
+                    for inset in insets:
+                        if float(np.min(half_w - inset)) > 0.05:
+                            items.append(({**look, "side": side}, 0.10,
+                                          offset_polyline(u, side * (wv - inset) if ws is not None
+                                                          else side * (float(wv) / 2.0 - inset))))
+            arrow_kinds = tuple(k for k in ("merge", "ahead") if plan.get(k))[:1]
+            for ak in arrow_kinds:
+                off = max(0.75, min(max(0.75, drive * 0.25), float(spec.width) / 2.0 - 0.6))
+                arrow_w = max(0.14, min(0.24, drive / max(lanes, 1) * 0.08))
+                look = {"m": "line_white", "tl": EDGE_LINE["tl"], "p": CENTRE["p"], "kind": "arrow"}
+                if total >= 22.0 and not bool(getattr(spec, "oneway", False)):
+                    keep = [(total - 10.0, off, False), (10.0, -off, True)]
+                elif total >= 12.0:
+                    rev = bool(getattr(spec, "oneway", False)) and getattr(spec, "dir", 0) < 0
+                    keep = [(10.0 if rev else total - 10.0, 0.0, rev)]
+                else:
+                    keep = []
+                for s0, lat0, rev in keep:
+                    for stroke in roadsystemv3.arrow_placed(u, s0, lat0, ak, 1.0, reverse=rev):
+                        items.append((look, arrow_w, stroke))
+            txt = roadsystemv3.text_plan(c, spec, key, lon if lon is not None else 0.0,
+                                         lat if lat is not None else 0.0, bool(getattr(spec, "urban", False)))
+            if txt and total >= 9.0:
+                off = max(0.75, min(max(0.75, drive * 0.25), float(spec.width) / 2.0 - 0.6))
+                tlook = {"m": "line_white", "tl": EDGE_LINE["tl"], "p": CENTRE["p"], "kind": "text"}
+                oneway = bool(getattr(spec, "oneway", False))
+                if oneway:
+                    rev = getattr(spec, "dir", 0) < 0
+                    spots = [(9.0 if rev else total - 9.0, 0.0, rev)]
+                elif total >= 22.0:
+                    spots = [(total - 10.0, off, False), (10.0, -off, True)]
+                else:
+                    spots = [(total / 2.0, off, False)]
+                for s0, lat0, rev in spots:
+                    for stroke in roadsystemv3.place_text(u, s0, lat0, txt, 3.0, 1.8, reverse=rev):
+                        items.append((tlook, 0.16, stroke))
+    if roadsystemv3.marking_density() < 1.0:
+        kept = []
+        for idx, it in enumerate(items):
+            look = it[0]
+            if _v3_is_paint(look) and not roadsystemv3.keep_marking(
+                    "line", *key, idx, look.get("kind"), look.get("m"), look.get("side")):
+                continue
+            kept.append(it)
+        items = kept
+    return items
 JOIN_TURN_DEG = 70.0    # ... when the run turns by at most this to reach the other end
 
 
@@ -7385,6 +7501,7 @@ def drape_walks(frame, elev, walks, ground=None):
     2026-10-21: sidewalks on the drawn ground with upstream's road surfaces). One ground call. (Sidewalks v2:
     _drape_walks_v2.)"""
     import sidewalks
+    import sidewalkground as _sidewalkground
     if sidewalks.V2:
         for wk in walks:
             if "town" in wk:
@@ -7440,6 +7557,11 @@ def drape_walks(frame, elev, walks, ground=None):
             wk["corner"] = {**c, "arc": arc, "outer": outer}
             continue
         pts = pts.copy()
+        if len(pts) >= 2 and _sidewalkground.ON:
+            # the walk's ground smoothed along its length and kept within reach of the graded road (sidewalkground.py,
+            # BNE_SIDEWALK_GROUND=smooth). pts carries the road's centreline z until here.
+            st = np.r_[0.0, np.cumsum(np.hypot(*np.diff(pts[:, :2], axis=0).T))]
+            z = _sidewalkground.smooth_walk_ground(st, z, pts[:, 2].copy())
         pts[:, 2] = z
         wk["pts"] = densify(pts[sidewalks.simplify(pts, WALK_DRAPE_TOL_M)])
 
@@ -15604,6 +15726,10 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
                                                 # Germany's Wartelinie (markings.wait_lines)
     zebras = []                                 # ... and its crossings, which a road's lines stop at (secrossings.place)
     crosswalk_look = junctions.CROSSWALK
+    import roadsystemv3 as _rv3
+    if _rv3.active() and _rv3.effective_country(line_country) == "GB":
+        crosswalk_look = {**crosswalk_look,
+                          "m": _rv3.preset("GB").crosswalk_material or crosswalk_look["m"]}
     trams = []                                  # ... and what no raised sidewalk or median runs over (rails.tram_lines)
     rail_cuts = []                              # ... nor over a railway crossing the road at grade (GitHub #579)
     if walks is not None:
@@ -15868,7 +15994,7 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
         import lanesections
         phase = lanesections.phase(*seen[fid][:2]) if fid in seen else 0.
         ex = extras(spec, pts, lon, left_hand, line_country, lane_tags(*seen[fid][:2]) if fid in seen else None, ws,
-                    sh, defer_dashes=True, phase=phase) if fid not in jinternal or fid in whole else []    # inside a junction: none
+                    sh, defer_dashes=True, phase=phase, lat=frame.lat0) if fid not in jinternal or fid in whole else []    # inside a junction: none
         if fid in jinternal:                    # (a through road's piece between two close junctions: its lines only)
             ex = [e for e in ex if e[0].get("kind")]
         if not ex:
@@ -16004,6 +16130,7 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
         chunks.extend(roadwear.tile_chunks(
             roads, seen, (min(box[0], wexact[0]), min(box[1], wexact[1]), max(box[2], wexact[2]), max(box[3], wexact[3])),
             roadwear.tier_of(wear), aisles=lot_aisles, skip=jinternal, leaves=leaves,
+            country=line_country,
             exclude=lambda a, b: ((a, b) in straight or rampmerges.related(a, b, merge_layouts)
                                   or rampmerges.continuation(a, spec_of[a], b, spec_of[b], paint_joins))))
     if roads:                                   # puddles (roadwear.puddle_chunks): a mesh of the skin's own, drawn wet
@@ -16339,7 +16466,7 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
                 if sp.oneway:
                     v = _rule_value(f.rules.get("oneway"), i)
                     dirs[fid] = (-1 if float(v) < 0 else 1) if v is not None else (sp.dir or 1)
-            park.extend(parking.curb_spots(roads, walks, own_box, left_hand, dirs))
+            park.extend(parking.curb_spots(roads, walks, own_box, left_hand, dirs, country=line_country))
             if aisles:
                 park.extend(parking.aisle_spots(roads, aisles, own_box))
         if marks is not None and aisles:            # stall lines along the aisles (parking.aisle_markings)

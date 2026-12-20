@@ -31,6 +31,7 @@ import osmyears
 import ships
 import staging
 import francehouses
+import germanyhouses
 
 FLOOR_M = 3.0               # m per storey (residential)
 GROUND_FLOOR_SHOP_M = 4.2   # m, a shop's ground floor
@@ -1613,6 +1614,9 @@ def plan(ring, attrs, neighbours=0, lat=None, lon=None, look=None, town=False, d
                 skel_cap=skel_cap, slope_dir=_slope_dir(roof, attrs.get("roof_direction")))
     if skel:
         spec.pitch = skel_pitch
+    # Germany houses take priority when BNE_DE_HOUSES=on
+    if germanyhouses.ON and germanyhouses.eligible(spec, attrs):
+        return germanyhouses.adapt(spec, attrs, lat, lon)
     return francehouses.adapt(spec, attrs, lat, lon)
 
 

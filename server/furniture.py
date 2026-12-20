@@ -38,6 +38,13 @@ LAMP_SPACING_NA = {"trunk": (70.0, True), "primary": (70.0, True), "secondary": 
 LAMP_SPACING_NA_DENSE = dict(LAMP_SPACING_NA, residential=(46.0, False), unclassified=(50.0, False),
                              living_street=(40.0, False))
 LAMP_REGIONS = {"US": "na", "CA": "na"}
+# UK/Europe lamp regions (BNE_STREET_FURNITURE=on): UK ~30 m arterials, 25 m residential; Germany ~35 m
+LAMP_SPACING_UK = {"trunk": (90.0, True), "primary": (75.0, True), "secondary": (50.0, False), "tertiary": (45.0, False),
+                   "residential": (35.0, False), "unclassified": (40.0, False), "living_street": (30.0, False)}
+LAMP_SPACING_UK_DENSE = dict(LAMP_SPACING_UK, residential=(25.0, False), unclassified=(35.0, False),
+                             living_street=(25.0, False))
+LAMP_REGIONS["GB"] = "uk"
+LAMP_REGIONS["UK"] = "uk"
 # US states' own practice (the state DOTs' lighting policies and their largest cities' design manuals, researched
 # 2026-10-27: .claude/work/street_lighting_research.md):
 # - the Mountain West and Oklahoma light single-family local streets at their intersections, mid-block only past

@@ -1339,6 +1339,10 @@ def country_at(db, lat, lon, borders=False):
     on), the real border's territory where there is one, else the nearest airport's (country_near). The airport alone
     is wrong at border towns: in British Columbia's Lower Mainland the nearest airport can be in Washington, so the
     speed signs read mph on a Vienna-style disc (GitHub #1046); Kehl gets Strasbourg's, Windsor Detroit's."""
+    import roadsystemv3
+    forced = roadsystemv3.country_code()
+    if forced is not None:
+        return forced
     if borders:
         c = border_country(lat, lon)
         if c:

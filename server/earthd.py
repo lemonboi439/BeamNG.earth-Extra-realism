@@ -396,8 +396,9 @@ BASE_FAST_WAIT_S = 0.15         # heights, then goes without it (block_base late
 URGENT_ELSEWHERE = os.environ.get("BNE_URGENT_ELSEWHERE", "on") != "off"
 # A process of its own for the requested blocks' photos and stand-ins (detail mode) on a machine with this many CPUs:
 # in the other lane's block process they queued behind its prefetch heights and photos, a stand-in made beside a
-# block 1.6-4 s late at 100-200 mph down Manhattan (nyc_speed.py, 2026-11-02); not on a small machine (memory)
-PHOTO_PROCESS_MIN_CPUS = 12
+# block 1.6-4 s late at 100-200 mph down Manhattan (nyc_speed.py, 2026-11-02); not on a small machine (memory), nor
+# on a 12-thread (6-core) PC, whose photo process held 0.9-1.2 GB beside the game (2026-12-17)
+PHOTO_PROCESS_MIN_CPUS = 16
 
 
 def photo_process(cpus=None, small=None):
@@ -668,6 +669,10 @@ ROAD_HUNG_EXTRA_S = 60.0
 WORKERS = 3                     # far-tile workers (--workers): while driving (FAR_DRIVE)
 FAR_DRIVE = 3
 FAR_MAX_DESKTOP = 10            # ... up to this many with the 3D map open / the loading boost (desktops, budget.py)
+# ... and at most this many on a desktop with less than 48 GB of RAM: a 32 GB PC's server kept 8 far-tile processes
+# (3 driving + 5 elastic, 1.4-1.9 GB each = 11-13 GB) beside 4 road and 3 block processes, 18-21 GB in all, and the
+# system ran out of memory (server.log, 2026-12-17). Three driving and two elastic ones fit beside the game.
+FAR_MAX_32GB = 5
 # The lean memory tiers (budget.tier: an 8 GB machine, a 4-6 GB one): their pools by LEAN_PROCS (main_async), the far
 # buildings in the road-tile process, the process counts machine_profile sets. BNGE_LEAN_POOLS=off: the small
 # profile's pools (a process per block lane, the far tiles' and the far buildings' own) with the lean caches and counts
@@ -787,9 +792,10 @@ PREFETCH_PARALLEL = 2
 # The prefetch lane's block processes: two on a machine with the cores and memory for them (PREFETCH_PARALLEL's two
 # blocks then build at once; with one process they took turns and a third of the blocks asked at 140-165 mph were not
 # built yet, 4.4 s each, while the server used ~3 of 16 cores, 2026-11-08), one on a small one (a Steam Deck's memory).
-# BNE_PREFETCH_PROCS sets it.
+# Two want 48 GB and more: a 32 GB PC's block processes (1 request + 2 prefetch) were 4.5 GB beside the game
+# (server.log, 2026-12-17). BNE_PREFETCH_PROCS sets it.
 PREFETCH_PROCS_CPUS = 12
-PREFETCH_PROCS_GB = 24.0
+PREFETCH_PROCS_GB = 48.0
 
 
 def server_threads():
@@ -13408,9 +13414,14 @@ class Connection:
         return self._far().eye_clearance(self, self.s)
 
     def lod_px_now(self):
-        """This connection's screen-space LOD tau (px; 0: off): the mod's lodPx, else the server's --lod-px."""
+        """This connection's screen-space LOD tau (px; 0: off): the mod's lodPx, else ROAD_DETAIL's, else the server's
+        --lod-px."""
         v = getattr(self, "lod_px", None)
-        return self.s.lod_px if v is None else v
+        if v is not None:
+            return v
+        import roadsystemv3
+        v3 = roadsystemv3.lod_px()
+        return self.s.lod_px if v3 is None else v3
 
     def _regroup(self):
         """The swap groups, the sent tiles no group needs (far_remove) and the build order (FarState.regroup)."""
@@ -14370,11 +14381,13 @@ def machine_profile(args, small):
     # more far-tile processes on a big machine, used while the 3D map is open (Server.far_limit), at most what the RAM
     # limit holds (budget.desktop_sizes: ~0.8 GB a far-tile process) and, where the player chose the server's cores
     # (settings page; BNGE_SERVER_CORES, cpupin.split), two per core: a server set to a few cores still had the far-tile
-    # processes of all the machine's CPUs (2026-12-02)
+    # processes of all the machine's CPUs (2026-12-02); under 48 GB of RAM at most FAR_MAX_32GB (FAR_MAX_DESKTOP)
     args.far_max = args.workers
     if not small and (budget.total_gb() or 0) >= 24:
         sizes = budget.desktop_sizes()
-        args.far_max = max(args.workers, min((os.cpu_count() or 4) - 4, FAR_MAX_DESKTOP, sizes[5] if sizes else 99,
+        gb = budget.total_gb() or 0.0
+        cap = FAR_MAX_DESKTOP if gb >= 48.0 else FAR_MAX_32GB
+        args.far_max = max(args.workers, min((os.cpu_count() or 4) - 4, cap, sizes[5] if sizes else 99,
                                              FAR_PER_CORE * _chosen_cores() or 99))
         log.info("far-tile processes: %d (%d at once while driving)", args.far_max, min(args.workers, FAR_DRIVE))
 

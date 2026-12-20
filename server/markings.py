@@ -91,9 +91,20 @@ _YELLOW = _WHITE._replace(centre="line_yellow")
 # sides of a median barrier: E6 at Vist, Mapillary 871850046696980; the user's report, 2026-11-17)
 _NO = _YELLOW._replace(left_edge="line_yellow")
 
+# Italy: Codice della Strada (D.Lgs. 285/1992) art. 40 and DPR 495/1992 art. 150 (Disciplinare tecnico): white
+# longitudinal markings; broken lines 3 m dash / 4.5 m gap in town, 3 m / 9 m on extra-urban roads; edge lines 0.15 m
+# (0.20 m on motorways); no centre line on carriageways narrower than 5.5 m.
+_IT = Style(centre="line_white", w=0.12, w_motorway=0.15, edge=0.15, edge_motorway=0.20,
+            centre_rural=(3.0, 9.0), centre_urban=(3.0, 4.5), lane_rural=(3.0, 9.0), lane_urban=(2.0, 3.5),
+            lane_motorway=(3.0, 9.0), left_edge=None, double_centre_urban=False, double_gap=0.12, min_centre_m=5.5)
+# Spain: Instruccion de Carreteras 8.2-IC "Marcas viales" (M-1.3 broken centre line 2 m / 5.5 m, M-1.1 continuous
+# edge line 0.15 m, 0.20 m on autovias/autopistas; M-2.3 lane line 2 m / 5.5 m; no centre line under 5.5 m).
+_ES = Style(centre="line_white", w=0.12, w_motorway=0.15, edge=0.15, edge_motorway=0.20,
+            centre_rural=(2.0, 5.5), centre_urban=(2.0, 5.5), lane_rural=(2.0, 5.5), lane_urban=(2.0, 5.5),
+            lane_motorway=(2.0, 5.5), left_edge=None, double_centre_urban=False, double_gap=0.12, min_centre_m=5.5)
 STYLES = {"US": _US, "CA": _CA, "GB": _GB, "IE": _GB, "IM": _GB, "JE": _GB, "GG": _GB, "DE": _DE, "AT": _DE,
-          "CH": _DE, "LI": _DE, "LU": _DE, "FR": _FR, "MC": _FR, "BE": _FR, "NL": _NL, "JP": _JP, "AU": _AU, "NZ": _AU,
-          "SE": _SE, "NO": _NO, "HK": _HK, "PL": _PL}
+          "CH": _DE, "LI": _DE, "LU": _DE, "FR": _FR, "MC": _FR, "BE": _FR, "NL": _NL, "IT": _IT, "ES": _ES,
+          "JP": _JP, "AU": _AU, "NZ": _AU, "SE": _SE, "NO": _NO, "HK": _HK, "PL": _PL}
 # where centre lines are yellow (outside the US and Canada): the Americas, Norway, Finland, South Korea, China, Taiwan,
 # Thailand (research table 4.4)
 YELLOW_CENTRE = {"MX", "GT", "BZ", "HN", "SV", "NI", "CR", "PA", "CU", "DO", "HT", "PR", "JM", "BS", "TT", "CO", "VE",

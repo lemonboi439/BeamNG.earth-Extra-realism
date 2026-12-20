@@ -24,7 +24,11 @@ No far-tile burst processes start while the room for them is less than they need
 biggest process; budget.OVER: none at all): under the player's own Max RAM the room left under it, under Auto at least
 what the system has free past its reserve and the game's share (native ram_burst_room_mb). The
 limit can change while the server runs (set_setting, the settings page); the process counts and the caches' sizes
-follow it from the next start. Python here is the glue: reading the processes' memory and acting; the rules are native.
+follow it from the next start. While the computer has less free memory than the reserve, the limit in force is
+lowered by the shortage against the computer's RAM (budget.total_mb), never against the server's own memory (with
+that, the limit fell by every MB the server gave back and the server stayed over it for good: sheds and
+replacements every minute, 2026-12-17), and held to FLOOR_MB at the least. Python here is the glue: reading the
+processes' memory and acting; the rules are native.
 """
 import logging
 import multiprocessing
@@ -325,10 +329,18 @@ class _Watch:
             name = str(getattr(p, "name", ""))
             if big > 0 and name:
                 sizes[name] = max(sizes.get(name, 0.0), big)
-        eff = fast.ram_effective_mb(limit, total, avail, reserve) if limit else 0.0
-        w_limit, w_avail = limit, avail
+        # The limit in force: the PC's own shortage of free memory lowers it by what it lacks of the reserve, measured
+        # against the PC's RAM (budget.total_mb), never against the server's own memory: with the server's, the
+        # lowered limit fell by every MB the server gave back (eff = total - short < total while short > 0), so the
+        # server was over its limit at every check: caches shed every minute and pools replaced one after another,
+        # never back under it (a 32 GB PC short of free memory, 2026-12-17). The native step is handed the limit
+        # in force and no shortage of its own (avail -1: it would lower it by the server's memory as the PC's), so
+        # its shed and replacement thresholds use the same number.
+        pc_total = budget.total_mb()
+        eff = (fast.ram_effective_mb(limit, pc_total, avail, reserve) if pc_total else limit) if limit else 0.0
+        w_limit, w_avail = eff, -1.0
         if limit and eff < FLOOR_MB:        # (the system short of memory: lowered at most to FLOOR_MB)
-            w_limit, w_avail, eff = FLOOR_MB, -1.0, FLOOR_MB
+            w_limit, eff = FLOOR_MB, FLOOR_MB
         if limit and total >= eff:
             if self.over_since is None:
                 self.over_since = now

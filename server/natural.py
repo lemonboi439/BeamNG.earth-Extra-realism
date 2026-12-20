@@ -40,7 +40,7 @@ NATIVE = 611
 VERSION = 1             # (in the vegetation cells' and the sea cells' folder names while a switch is on)
 
 
-TREES = os.environ.get("BNE_NATURAL_TREES", "off").strip().lower() == "on"
+TREES = os.environ.get("BNE_NATURAL_TREES", "on").strip().lower() == "on"
 LEAF = os.environ.get("BNE_NATURAL_LEAF", "off").strip().lower() in ("on", "season")
 SEASON = os.environ.get("BNE_NATURAL_LEAF", "off").strip().lower() == "season"
 GROUND = os.environ.get("BNE_NATURAL_GROUND", "off").strip().lower() == "on"

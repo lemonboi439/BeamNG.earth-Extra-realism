@@ -124,9 +124,13 @@ SMOOTHNESS = {"excellent": 0.95, "good": 0.75, "intermediate": 0.45, "bad": 0.2,
 
 def tier_of(setting):
     """The tier for a setting value ('off' / 'basic' / 'full', a number, a wear argument {"tier", "season"}, None:
-    DEFAULT_TIER); BNE_ROAD_WEAR wins."""
+    DEFAULT_TIER); BNE_ROAD_WEAR wins, then ROAD_DETAIL."""
     if ENV_TIER is not None:
         return ENV_TIER
+    import roadsystemv3
+    v3 = roadsystemv3.detail_tier()
+    if v3 is not None:
+        return v3
     if isinstance(setting, dict):
         setting = setting.get("tier")
     if setting is None:
@@ -227,7 +231,7 @@ def verges(frame, roads, cover_fn, has_sidewalks, fall=0.0):
     return grass, leaves
 
 
-def tile_chunks(roads, seen, box, tier, exclude=None, aisles=(), skip=(), leaves=None):
+def tile_chunks(roads, seen, box, tier, exclude=None, aisles=(), skip=(), leaves=None, country=None):
     """The wear chunks of a tile's roads (build_tile's roads: (fid, spec, centreline (k, 3), lon)); seen: fid ->
     (feats, i, spec) (OpenStreetMap's smoothness); box: x0 y0 x1 y1 the pieces are laid in (the mesh is cut at the
     tile); exclude(fid, other fid): the other road does not cut this one's pieces (a straight continuation, a ramp's
@@ -251,12 +255,18 @@ def tile_chunks(roads, seen, box, tier, exclude=None, aisles=(), skip=(), leaves
             drive, lanes = roadsmod.lane_layout(spec)
             doff = roadsmod.driving_offset(spec)
         feats, i = (seen[fid][0], seen[fid][1]) if fid in seen else (None, 0)
+        cond = _condition(feats, i)
         rows.append((hw, float(drive), float(doff), float(lanes), float(bool(spec.oneway)),
                      float(CLASS_CODE.get(spec.cls, 7)), float(spec.surf == "concrete"), float(bool(spec.urban)),
-                     _condition(feats, i), float(_seed(fid)), float(wear), float(fid in aisles), hw + CUT_MARGIN,
+                     cond, float(_seed(fid)), float(wear), float(fid in aisles), hw + CUT_MARGIN,
                      float((leaves or {}).get((fid, 1), 0.0)), float((leaves or {}).get((fid, -1), 0.0))))
     if not any(r[10] for r in rows):
         return []
+    import roadsystemv3
+    if roadsystemv3.active():
+        rows = [(*r[:8], roadsystemv3.wear_condition(r[8], roadsystemv3.effective_country(country),
+                                                      roads[ri][1].cls, roads[ri][1].urban), *r[9:])
+                for ri, r in enumerate(rows)]
     excl = []
     if exclude is not None:
         bxs = [(q[:, 0].min(), q[:, 1].min(), q[:, 0].max(), q[:, 1].max()) for q in pts]

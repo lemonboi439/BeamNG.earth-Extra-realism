@@ -38,17 +38,43 @@ DRIVE_CLEAR_M = 4.2         # m from a driveway's mouth to a spot's centre
 
 
 
+def _rules(country=None):
+    """v3 parking dimensions (roadsystemv3.parking_rules) while the spec env is active, else None (module constants)."""
+    import roadsystemv3
+    if not roadsystemv3.active():
+        return None
+    try:
+        return roadsystemv3.parking_rules(country)
+    except Exception:
+        return None
+
+
+def _rule(r, name, default):
+    if r is None:
+        return default
+    try:
+        return float(r.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
 def _owns(box, x, y):
     """Is (x, y) the tile's own point (geotiles.box_owns: a geotile's exactly, an anchor tile's half-open box)?"""
     import geotiles
     return geotiles.box_owns(box, x, y)
 
-def curb_spots(roads, walks, box, left_hand=False, directions=None):
+def curb_spots(roads, walks, box, left_hand=False, directions=None, country=None):
     """Rows [x, y, z, heading] of the curbside spots of a tile box (x0, y0, x1, y1). roads: build_tile's
     (fid, spec, centreline (k, 3), lon); walks: its sidewalk runs (dicts with fid, pts, side, w). left_hand:
     traffic drives on the left (the car's left side to the curb). directions: fid -> +1 / -1, a one-way street's
     traffic along / against its geometry (Overture's one-way rule; +1 when unknown)."""
     x0, y0, x1, y1 = box
+    r = _rules(country)
+    spot_len = _rule(r, "spot_len", SPOT_LEN_M)
+    spot_w = _rule(r, "spot_w", SPOT_W_M)
+    curb_off = _rule(r, "curb_off", CURB_OFF_M)
+    both_sides = _rule(r, "both_sides_m", BOTH_SIDES_M)
+    corner_clear = _rule(r, "corner_clear", CORNER_CLEAR_M)
     by_fid = {fid: (spec, pts) for fid, spec, pts, _ in roads}
     out = []
     for wk in walks:
@@ -63,20 +89,20 @@ def curb_spots(roads, walks, box, left_hand=False, directions=None):
             if roads.laned_parking(spec) <= 0.0:     # (a two-lane primary between its walls: its parking lanes)
                 continue
         street = getattr(spec, "street", None)
-        if street is not None and (street.parking < SPOT_W_M or wk.get("detached") or wk.get("median")):
+        if street is not None and (street.parking < spot_w or wk.get("detached") or wk.get("median")):
             continue
         if furniture._h01(fid, "park") >= STREET_SHARE:
             continue
         side = wk["side"]
-        if spec.width < BOTH_SIDES_M and side != (1 if furniture._h01(fid, "parkside") < 0.5 else -1):
+        if spec.width < both_sides and side != (1 if furniture._h01(fid, "parkside") < 0.5 else -1):
             continue
         run = np.asarray(wk["pts"], np.float64)
         if len(run) < 2:
             continue
         w = wk.get("w", 2.5)
-        phase = furniture._h01(fid, side, "parkph") * SPOT_LEN_M
-        for p, away, _ in furniture._stations(run, line, SPOT_LEN_M, phase, CORNER_CLEAR_M, side):
-            q = p[:2] - away * (w / 2 + CURB_OFF_M)          # from the sidewalk's middle past the curb
+        phase = furniture._h01(fid, side, "parkph") * spot_len
+        for p, away, _ in furniture._stations(run, line, spot_len, phase, corner_clear, side):
+            q = p[:2] - away * (w / 2 + curb_off)          # from the sidewalk's middle past the curb
             if not (_owns(box, q[0], q[1])):
                 continue
             # the car's right side to the curb: heading h with right(h) = (h_y, -h_x) = away
@@ -123,22 +149,24 @@ MIN_MARK_M = 0.4            # a clipped stall line shorter than this is dropped
 MARK_EDGE_M = 1e-3          # the tile box is half-open: a line on the far edge belongs to the next tile
 
 
-def _lot_rows(hw):
+def _lot_rows(hw, bay_d=None, aisle=None):
     """Offsets across a lot (from its -v edge, which is at -hw) of its stall rows' centres and the side their
     noses point (-1: toward -v), for a lot 2 * hw wide: a single row along the -v edge, then double rows
     back to back, an aisle before each."""
+    bay_d = LOT_SPOT_D_M if bay_d is None else float(bay_d)
+    aisle = LOT_AISLE_M if aisle is None else float(aisle)
     out = []
-    o = LOT_MARGIN_M + LOT_SPOT_D_M / 2
+    o = LOT_MARGIN_M + bay_d / 2
     width = 2 * hw - LOT_MARGIN_M
-    if o + LOT_SPOT_D_M / 2 > width:
+    if o + bay_d / 2 > width:
         return out
     out.append((o, -1))
-    o += LOT_SPOT_D_M / 2 + LOT_AISLE_M + LOT_SPOT_D_M / 2
-    while o + LOT_SPOT_D_M / 2 <= width:
+    o += bay_d / 2 + aisle + bay_d / 2
+    while o + bay_d / 2 <= width:
         out.append((o, 1))
-        if o + LOT_SPOT_D_M * 1.5 <= width:
-            out.append((o + LOT_SPOT_D_M, -1))
-        o += 2 * LOT_SPOT_D_M + LOT_AISLE_M
+        if o + bay_d * 1.5 <= width:
+            out.append((o + bay_d, -1))
+        o += 2 * bay_d + aisle
     return out
 
 
@@ -155,6 +183,10 @@ def lot_spots(rings, box, z_at, blockers=(), roads_xy=()):
     Deterministic."""
     import buildings
     x0, y0, x1, y1 = box
+    r = _rules()
+    bay_w = _rule(r, "bay_w", LOT_SPOT_W_M)
+    bay_d = _rule(r, "bay_d", LOT_SPOT_D_M)
+    aisle = _rule(r, "aisle", LOT_AISLE_M)
     cand = []
     for ring in rings:
         ring = np.asarray(ring, np.float64)
@@ -163,17 +195,17 @@ def lot_spots(rings, box, z_at, blockers=(), roads_xy=()):
         if ring[:, 0].max() < x0 or ring[:, 0].min() >= x1 or ring[:, 1].max() < y0 or ring[:, 1].min() >= y1:
             continue
         c, u, hl, hw = buildings.oriented_box(ring)
-        if hw < LOT_SPOT_D_M / 2 or hl < LOT_SPOT_W_M:
+        if hw < bay_d / 2 or hl < bay_w:
             continue
         v = np.array([-u[1], u[0]])
         path = Path(ring)
-        n_along = int((2 * hl - 2 * LOT_MARGIN_M) // LOT_SPOT_W_M)
+        n_along = int((2 * hl - 2 * LOT_MARGIN_M) // bay_w)
         if n_along < 1:
             continue
-        along = (np.arange(n_along) - (n_along - 1) / 2) * LOT_SPOT_W_M
-        for off, nose in _lot_rows(hw):
+        along = (np.arange(n_along) - (n_along - 1) / 2) * bay_w
+        for off, nose in _lot_rows(hw, bay_d, aisle):
             centres = c[None] + along[:, None] * u[None] + (off - hw) * v[None]
-            hx, hy = u * (LOT_SPOT_W_M / 2 - 0.1), v * (LOT_SPOT_D_M / 2 - 0.1)
+            hx, hy = u * (bay_w / 2 - 0.1), v * (bay_d / 2 - 0.1)
             ok = np.ones(len(centres), bool)
             for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                 ok &= path.contains_points(centres + sx * hx + sy * hy)
@@ -296,6 +328,9 @@ def aisle_spots(roads, aisles, box, blockers=(), lots=()):
     of its ends, of other roads, of buildings (blockers) and of mapped lots (lots: lot_spots covers those);
     nose in, away from the aisle."""
     x0, y0, x1, y1 = box
+    r = _rules()
+    bay_w = _rule(r, "bay_w", LOT_SPOT_W_M)
+    bay_d = _rule(r, "bay_d", LOT_SPOT_D_M)
     import fast
     others = fast.Others([(fid, spec.width / 2, pts) for fid, spec, pts, _ in roads if fid not in aisles])
     paths = [Path(np.asarray(b, np.float64)) for b in list(blockers) + list(lots) if len(b) >= 3]
@@ -304,16 +339,16 @@ def aisle_spots(roads, aisles, box, blockers=(), lots=()):
         if fid not in aisles or len(line) < 2:
             continue
         L = furniture._arclen(line)[-1]
-        if L < 2 * AISLE_END_M + LOT_SPOT_W_M:
+        if L < 2 * AISLE_END_M + bay_w:
             continue
-        phase = furniture._h01(fid, "aisle") * LOT_SPOT_W_M
-        st = np.arange(AISLE_END_M + phase, L - AISLE_END_M, LOT_SPOT_W_M)
+        phase = furniture._h01(fid, "aisle") * bay_w
+        st = np.arange(AISLE_END_M + phase, L - AISLE_END_M, bay_w)
         if not len(st):
             continue
         P, D = furniture._at(line, st)
         for side in (1.0, -1.0):
             n = np.stack([-D[:, 1], D[:, 0]], 1) * side
-            Q = P[:, :2] + n * (spec.width / 2 + LOT_SPOT_D_M / 2)
+            Q = P[:, :2] + n * (spec.width / 2 + bay_d / 2)
             hit = _hits(paths, Q)
             for q, nn, p, h in zip(Q, n, P, hit):
                 if not (_owns(box, q[0], q[1])):
@@ -421,8 +456,9 @@ def _clip_seg(a, b, box):
     return None
 
 
-def _line_chunk(a, b):
-    return {"m": STALL_LINE["m"], "w": round(STALL_LINE["w"], 2), "tl": STALL_LINE["tl"], "p": STALL_LINE["p"],
+def _line_chunk(a, b, line=None):
+    line = STALL_LINE if line is None else line
+    return {"m": line["m"], "w": round(line["w"], 2), "tl": line["tl"], "p": line["p"],
             "n": [[round(float(a[0]), 3), round(float(a[1]), 3), round(float(a[2]), 3)],
                   [round(float(b[0]), 3), round(float(b[1]), 3), round(float(b[2]), 3)]]}
 
@@ -432,6 +468,8 @@ def _boxed_chunks(segs, box):
     x0, y0, x1, y1 = box
     if x1 - x0 <= MARK_EDGE_M or y1 - y0 <= MARK_EDGE_M:
         return []
+    r = _rules()
+    line = STALL_LINE if r is None else {**STALL_LINE, "m": str(r.get("stall_line", STALL_LINE["m"]))}
     closed = (x0, y0, x1 - MARK_EDGE_M, y1 - MARK_EDGE_M)
     out = []
     for a, b in segs:
@@ -441,14 +479,14 @@ def _boxed_chunks(segs, box):
         p, q = got
         if math.hypot(q[0] - p[0], q[1] - p[1]) < MIN_MARK_M:
             continue
-        out.append(_line_chunk(p, q))
+        out.append(_line_chunk(p, q, line))
     return out
 
 
-def _row_segs(c, u, v, along, off, hw, nose, ok, back):
+def _row_segs(c, u, v, along, off, hw, nose, ok, back, bay_w=LOT_SPOT_W_M, bay_d=LOT_SPOT_D_M):
     """Divider segments and (back) the line across the heads of one stall row. ok: which stalls stand."""
     nose_vec = nose * v
-    depth, side = LOT_SPOT_D_M / 2, LOT_SPOT_W_M / 2
+    depth, side = bay_d / 2, bay_w / 2
     segs = []
 
     def edge(i, which):
@@ -476,7 +514,11 @@ def lot_markings(rings, box, z_at, blockers=()):
     the ground. Deterministic."""
     import buildings
     x0, y0, x1, y1 = box
-    pad = LOT_SPOT_D_M
+    r = _rules()
+    bay_w = _rule(r, "bay_w", LOT_SPOT_W_M)
+    bay_d = _rule(r, "bay_d", LOT_SPOT_D_M)
+    aisle = _rule(r, "aisle", LOT_AISLE_M)
+    pad = bay_d
     ex0, ey0, ex1, ey1 = x0 - pad, y0 - pad, x1 + pad, y1 + pad
     segs, n_stalls = [], 0
     blocks = [Path(np.asarray(b, np.float64)) for b in blockers if len(np.asarray(b)) >= 3]
@@ -489,21 +531,21 @@ def lot_markings(rings, box, z_at, blockers=()):
         if ring[:, 0].max() < x0 or ring[:, 0].min() >= x1 or ring[:, 1].max() < y0 or ring[:, 1].min() >= y1:
             continue
         c, u, hl, hw = buildings.oriented_box(ring)
-        if hw < LOT_SPOT_D_M / 2 or hl < LOT_SPOT_W_M:
+        if hw < bay_d / 2 or hl < bay_w:
             continue
         v = np.array([-u[1], u[0]])
         path = Path(ring)
-        n_along = int((2 * hl - 2 * LOT_MARGIN_M) // LOT_SPOT_W_M)
+        n_along = int((2 * hl - 2 * LOT_MARGIN_M) // bay_w)
         if n_along < 1:
             continue
-        along = (np.arange(n_along) - (n_along - 1) / 2) * LOT_SPOT_W_M
-        rows = _lot_rows(hw)
-        paired = {round(off + LOT_SPOT_D_M, 3) for off, nose in rows if nose > 0}
+        along = (np.arange(n_along) - (n_along - 1) / 2) * bay_w
+        rows = _lot_rows(hw, bay_d, aisle)
+        paired = {round(off + bay_d, 3) for off, nose in rows if nose > 0}
         for off, nose in rows:
             if n_stalls >= LOT_MAX_PER_TILE:
                 break
             centres = c[None] + along[:, None] * u[None] + (off - hw) * v[None]
-            hx, hy = u * (LOT_SPOT_W_M / 2 - 0.1), v * (LOT_SPOT_D_M / 2 - 0.1)
+            hx, hy = u * (bay_w / 2 - 0.1), v * (bay_d / 2 - 0.1)
             ok = np.ones(len(centres), bool)
             for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                 ok &= path.contains_points(centres + sx * hx + sy * hy)
@@ -518,7 +560,7 @@ def lot_markings(rings, box, z_at, blockers=()):
             n_stalls += int(ok.sum())
             if not ok.any():
                 continue
-            segs.extend(_row_segs(c, u, v, along, off, hw, nose, ok, round(off, 3) not in paired))
+            segs.extend(_row_segs(c, u, v, along, off, hw, nose, ok, round(off, 3) not in paired, bay_w, bay_d))
     chunks = _boxed_chunks(segs, box)
     if not chunks:
         return []
@@ -530,10 +572,10 @@ def lot_markings(rings, box, z_at, blockers=()):
     return chunks
 
 
-def _aisle_side_segs(line, spec, st, keep, side):
+def _aisle_side_segs(line, spec, st, keep, side, bay_w=LOT_SPOT_W_M, bay_d=LOT_SPOT_D_M):
     """Divider and head-line segments along one side of an aisle, for the stations keep marks."""
-    reach0, reach1 = spec.width / 2, spec.width / 2 + LOT_SPOT_D_M
-    half = LOT_SPOT_W_M / 2
+    reach0, reach1 = spec.width / 2, spec.width / 2 + bay_d
+    half = bay_w / 2
     segs = []
     for a, b in _groups(keep):
         ends = np.array([st[a] - half] + [st[i] + half for i in range(a, b + 1)], np.float64)
@@ -556,20 +598,23 @@ def aisle_markings(roads, aisles, box, blockers=(), lots=()):
     the rows aisle_spots parks in: clear of the aisle's ends, of other roads, of buildings and of mapped
     lots. Nose away from the aisle. Clipped to the tile box. Deterministic."""
     x0, y0, x1, y1 = box
+    r = _rules()
+    bay_w = _rule(r, "bay_w", LOT_SPOT_W_M)
+    bay_d = _rule(r, "bay_d", LOT_SPOT_D_M)
     import fast
     others = fast.Others([(fid, spec.width / 2, pts) for fid, spec, pts, _ in roads if fid not in aisles])
     paths = [Path(np.asarray(b, np.float64)) for b in list(blockers) + list(lots) if len(np.asarray(b)) >= 3]
-    pad = LOT_SPOT_D_M
+    pad = bay_d
     ex0, ey0, ex1, ey1 = x0 - pad, y0 - pad, x1 + pad, y1 + pad
     segs, n_stalls = [], 0
     for fid, spec, line, _ in roads:
         if n_stalls >= LOT_MAX_PER_TILE or fid not in aisles or len(line) < 2:
             continue
         L = furniture._arclen(line)[-1]
-        if L < 2 * AISLE_END_M + LOT_SPOT_W_M:
+        if L < 2 * AISLE_END_M + bay_w:
             continue
-        phase = furniture._h01(fid, "aisle") * LOT_SPOT_W_M
-        st = np.arange(AISLE_END_M + phase, L - AISLE_END_M, LOT_SPOT_W_M)
+        phase = furniture._h01(fid, "aisle") * bay_w
+        st = np.arange(AISLE_END_M + phase, L - AISLE_END_M, bay_w)
         if not len(st):
             continue
         P, D = furniture._at(line, st)
@@ -577,7 +622,7 @@ def aisle_markings(roads, aisles, box, blockers=(), lots=()):
             if n_stalls >= LOT_MAX_PER_TILE:
                 break
             n = np.stack([-D[:, 1], D[:, 0]], 1) * side
-            Q = P[:, :2] + n * (spec.width / 2 + LOT_SPOT_D_M / 2)
+            Q = P[:, :2] + n * (spec.width / 2 + bay_d / 2)
             keep = np.ones(len(st), bool)
             hit = _hits(paths, Q)
             for i, (q, p) in enumerate(zip(Q, P)):
@@ -596,7 +641,7 @@ def aisle_markings(roads, aisles, box, blockers=(), lots=()):
                 keep[idx[:room]] = True
             n_stalls += int(keep.sum())
             if keep.any():
-                segs.extend(_aisle_side_segs(line, spec, st, keep, side))
+                segs.extend(_aisle_side_segs(line, spec, st, keep, side, bay_w, bay_d))
     return _boxed_chunks(segs, box)
 
 

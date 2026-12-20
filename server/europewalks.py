@@ -64,6 +64,10 @@ class Street(NamedTuple):
 
 
 def enabled():
+    import roadsystemv3
+    forced = roadsystemv3.country_code()
+    if forced is not None:
+        return forced in roadsystemv3.EUROPEAN_EDGE_COUNTRIES
     return os.environ.get("BNE_EU_ROAD_DETAILS", "off").lower() in {"1", "on", "true"}
 
 
@@ -119,6 +123,10 @@ def country_for(lon, lat):
     33 W (the territories and the eastern end of Russia), else countrybounds' code there (earthfast
     roadnet::countries::CountryLookup; the border data asked only for a point past that box test). Input contract
     (R2a): lon / lat numbers (int, float, numpy scalars); text TypeError."""
+    import roadsystemv3
+    forced = roadsystemv3.country_code()
+    if forced is not None:
+        return forced if forced in roadsystemv3.EUROPEAN_EDGE_COUNTRIES else None
     return _lookup().at(lon, lat)
 
 
@@ -126,6 +134,14 @@ def road_countries(feats, mask):
     """country_for at the middle point of each road of mask (bool, one per feature; its first point p0, the first past
     it p1, lonlat[p0 + (p1 - p0) // 2]), None for the others and a road without points (earthfast
     roadnet::countries::europe_road_countries)."""
+    import roadsystemv3
+    forced = roadsystemv3.country_code()
+    if forced is not None:
+        mask = np.ascontiguousarray(mask, bool)
+        out = np.full(len(mask), None, dtype=object)
+        if forced in roadsystemv3.EUROPEAN_EDGE_COUNTRIES:
+            out[mask] = forced
+        return out
     import fast
     fast.require(391, "europe_road_countries")
     return fast._ef.europe_road_countries(
@@ -251,6 +267,9 @@ def plan(spec, country, lon, lat, name, sidewalk, mapped_width, frontage, infer)
         sides = sides or ()
         left, right = (walk if side in sides else None for side in (1, -1))
     street = Street(left, right, 0., village)
+    import roadsystemv3
+    if roadsystemv3.active():
+        street = roadsystemv3.tune_street(street, country, lon, lat, spec, name, vary_width=mapped_width is None)
     return finish_width(spec._replace(street=street), width)
 
 

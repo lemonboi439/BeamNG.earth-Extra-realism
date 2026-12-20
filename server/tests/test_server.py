@@ -1785,19 +1785,23 @@ class MachineProfileTest(unittest.TestCase):
 
     def test_far_processes_by_the_chosen_cores(self):
         """tq248: the far-tile processes were sized from os.cpu_count() whatever server cores the player chose: at
-        most FAR_PER_CORE per chosen core; Auto as before."""
+        most FAR_PER_CORE per chosen core; Auto as before on a 64 GB PC. Under 48 GB of RAM at most FAR_MAX_32GB
+        (a 32 GB PC's 8 far-tile processes held 11-13 GB beside the game, 2026-12-17)."""
         import budget
-        for cores, want in (("", 10), ("auto", 10), ("4", 8), ("2", 4), ("1", earthd.WORKERS), ("8", 10)):
-            a = self._args()
-            env = {"BNGE_SERVER_CORES": cores} if cores != "auto" else {}
-            with mock.patch.dict(os.environ, env), mock.patch.object(budget, "road_processes", return_value=4), \
-                    mock.patch.object(budget, "total_gb", return_value=34.4), \
-                    mock.patch.object(budget, "desktop_sizes", return_value=(0, 0, 0, 0, 16, 18)), \
-                    mock.patch.object(earthd.os, "cpu_count", return_value=16):
-                if cores == "auto":
-                    os.environ.pop("BNGE_SERVER_CORES", None)
-                earthd.machine_profile(a, False)
-            self.assertEqual(a.far_max, want, cores)
+        for gb, table in ((64.4, (("", 10), ("auto", 10), ("4", 8), ("2", 4), ("1", earthd.WORKERS), ("8", 10))),
+                          (34.4, (("", earthd.FAR_MAX_32GB), ("auto", earthd.FAR_MAX_32GB), ("8", earthd.FAR_MAX_32GB),
+                                  ("2", 4), ("1", earthd.WORKERS)))):
+            for cores, want in table:
+                a = self._args()
+                env = {"BNGE_SERVER_CORES": cores} if cores != "auto" else {}
+                with mock.patch.dict(os.environ, env), mock.patch.object(budget, "road_processes", return_value=4), \
+                        mock.patch.object(budget, "total_gb", return_value=gb), \
+                        mock.patch.object(budget, "desktop_sizes", return_value=(0, 0, 0, 0, 16, 18)), \
+                        mock.patch.object(earthd.os, "cpu_count", return_value=16):
+                    if cores == "auto":
+                        os.environ.pop("BNGE_SERVER_CORES", None)
+                    earthd.machine_profile(a, False)
+                self.assertEqual(a.far_max, want, (gb, cores))
 
     def test_desktop(self):
         import budget

@@ -391,8 +391,28 @@ class WatchTest(unittest.TestCase):
     def test_short_system_lowers_the_limit(self):
         memwatch._state["limit"] = 8000.0
         mbs = {1: 2000, 11: 2000, 12: 2000}         # 6000 of 8000, but 200 MB available of a 954 MB reserve
-        self.assertEqual(self.w.step(mbs, 6000, 200, [_Pool([11]), _Pool([12])]), "shed")
+        with mock.patch.object(budget, "total_mb", return_value=6500.0):     # (a PC with 6.5 GB of RAM)
+            self.assertEqual(self.w.step(mbs, 6000, 200, [_Pool([11]), _Pool([12])]), "shed")
+        self.assertAlmostEqual(memwatch._state["eff"], 6500.0 - (954.0 - 200.0), delta=1.0)
         self.assertLess(memwatch._state["eff"], 6000)
+
+    def test_the_shortage_is_measured_against_the_pc_not_the_server(self):
+        """A 32 GB PC low on free memory with the server under its limit: the limit in force stays the limit
+        (the PC's RAM less the shortage is far above it). Measured against the server's own memory (the bug of
+        2026-12-17) eff fell to total - shortage < total at every check, so a server well under its limit was
+        found over it, shed its caches every minute and had its pools replaced every minute in a loop."""
+        memwatch._state["limit"] = 19660.0
+        mbs = {1: 2400, 11: 1800, 12: 1800, 13: 1800, 14: 1650, 15: 1650, 16: 1650, 17: 1600, 18: 1650}
+        pools = [_Pool([pid]) for pid in range(11, 19)]      # 16000 MB of 19660: under the limit, 0.2 GB free
+        with mock.patch.object(budget, "total_mb", return_value=32711.0):
+            for _ in range(6):
+                self.assertEqual(self.w.step(mbs, sum(mbs.values()), 200, pools), "ok")
+                self.assertEqual(memwatch._state["eff"], 19660.0)
+                self.t[0] += 5
+        self.assertEqual((memwatch._state["sheds"], memwatch._state["rotations"]), (0, 0))
+        self.assertTrue(all(not p.rotated for p in pools))
+        self.assertFalse(budget.OVER_LIMIT)
+        self.assertFalse(memwatch.status()["tooLow"])
 
     def test_never_below_the_floor(self):
         """A low limit (an 8 GB PC's Auto ~2.5 GB, a 4 GB one's 1.5 GB) or one lowered while the computer is short of

@@ -1,0 +1,100 @@
+{
+  "bne_uk_kerb": {
+    "name": "bne_uk_kerb",
+    "mapTo": "bne_uk_kerb",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "5b1f0a70-0c5e-4f56-9a11-1b8f4a6d7e01",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/eu_surfaces/kerb.color.dds",
+        "baseColorFactor": [1, 1, 1, 1],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.95
+      }
+    ],
+    "doubleSided": false
+  },
+  "bne_uk_pavement_stone": {
+    "name": "bne_uk_pavement_stone",
+    "mapTo": "bne_uk_pavement_stone",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "5b1f0a70-0c5e-4f56-9a11-1b8f4a6d7e02",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/eu_surfaces/pavers.color.dds",
+        "baseColorFactor": [1, 1, 1, 1],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.95
+      }
+    ],
+    "doubleSided": false
+  },
+  "bne_uk_crosswalk": {
+    "name": "bne_uk_crosswalk",
+    "mapTo": "bne_uk_crosswalk",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "5b1f0a70-0c5e-4f56-9a11-1b8f4a6d7e03",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/runway/t_paint_white_b.color.dds",
+        "baseColorFactor": [1, 1, 1, 1],
+        "normalMap": "/assets/materials/decalroad/lines/line_white/t_line_white_nm.normal.dds",
+        "opacityMap": "/assets/materials/decalroad/lines/line_white/t_line_white_o.data.dds",
+        "roughnessFactor": 0.45
+      },
+      {},
+      {},
+      {}
+    ],
+    "alphaRef": 255,
+    "castShadows": false,
+    "translucent": true,
+    "translucentZWrite": true,
+    "materialTag0": "RoadAndPath",
+    "materialTag1": "beamng_earth"
+  },
+  "bne_bikelane": {
+    "name": "bne_bikelane",
+    "mapTo": "bne_bikelane",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "5b1f0a70-0c5e-4f56-9a11-1b8f4a6d7e04",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/eu_surfaces/light_asphalt.color.dds",
+        "baseColorFactor": [0.78, 0.34, 0.30, 1],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.92
+      }
+    ],
+    "doubleSided": false
+  },
+  "bne_line_red": {
+    "name": "bne_line_red",
+    "mapTo": "bne_line_red",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "5b1f0a70-0c5e-4f56-9a11-1b8f4a6d7e05",
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/decalroad/lines/line_white/t_line_white_b.color.dds",
+        "baseColorFactor": [0.86, 0.09, 0.07, 1],
+        "normalMap": "/assets/materials/decalroad/lines/line_white/t_line_white_nm.normal.dds",
+        "opacityMap": "/assets/materials/decalroad/lines/line_white/t_line_white_o.data.dds",
+        "roughnessFactor": 0.45
+      },
+      {},
+      {},
+      {}
+    ],
+    "alphaRef": 255,
+    "castShadows": false,
+    "translucent": true,
+    "translucentZWrite": true,
+    "materialTag0": "RoadAndPath",
+    "materialTag1": "beamng_earth"
+  }
+}
