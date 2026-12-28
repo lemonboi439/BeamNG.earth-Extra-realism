@@ -1548,6 +1548,57 @@ function M.uiCacheMapResult(id)
   return core and core.takeCacheMap and core.takeCacheMap(tonumber(id)) or nil
 end
 
+-- Map Builder / pregen (server pregen.py): the geotile grid view (uiPregenQuery -> id, poll uiPregenQueryResult ->
+-- nil or { z, x0, y0, w, h, cells, selected, box, area, pack, packs, error? }), the square selection, pregen start /
+-- pause / resume / delete, fixed map build / expand / activate / delete (uiPregen* -> { id } or { error }, poll
+-- uiPregenResult -> nil or { ok, error?, ...status }).
+local pregenId = 0
+function M.uiPregenQuery(x0, y0, x1, y1)
+  local core = ext('beamngEarth_core')
+  if not core or not core.requestPregenQuery then return { error = 'BeamNG.Earth is not loaded' } end
+  pregenId = pregenId + 1
+  if not core.requestPregenQuery(pregenId, tonumber(x0), tonumber(y0), tonumber(x1), tonumber(y1)) then
+    return { error = 'Companion server not connected' }
+  end
+  return { id = pregenId }
+end
+function M.uiPregenQueryResult(id)
+  local core = ext('beamngEarth_core')
+  return core and core.takePregenQuery and core.takePregenQuery(tonumber(id)) or nil
+end
+local function pregenSend(fn, ...)
+  local core = ext('beamngEarth_core')
+  if not core or not core[fn] then return { error = 'BeamNG.Earth is not loaded' } end
+  pregenId = pregenId + 1
+  if not core[fn](pregenId, ...) then return { error = 'Companion server not connected' } end
+  return { id = pregenId }
+end
+function M.uiPregenSelect(s, w, n, e)
+  return pregenSend('pregenSelectBox', tonumber(s), tonumber(w), tonumber(n), tonumber(e))
+end
+function M.uiPregenSelectTiles(x0, y0, x1, y1)
+  return pregenSend('pregenSelectTiles', tonumber(x0), tonumber(y0), tonumber(x1), tonumber(y1))
+end
+function M.uiPregenClear()
+  return pregenSend('pregenClear')
+end
+function M.uiPregenStart(name, fast)
+  return pregenSend('pregenStart', tostring(name or ''), fast ~= false)
+end
+function M.uiPregenCmd(op)
+  return pregenSend('pregenCmd', tostring(op or ''))
+end
+function M.uiPregenBuild(name, expand)
+  return pregenSend('pregenBuild', tostring(name or ''), expand == true)
+end
+function M.uiPregenPack(pack, op)
+  return pregenSend('pregenPack', tostring(pack or ''), tostring(op or ''))
+end
+function M.uiPregenResult(id)
+  local core = ext('beamngEarth_core')
+  return core and core.takePregenResult and core.takePregenResult(tonumber(id)) or nil
+end
+
 -- Saved areas (server areas.py): a picked box's estimate (send -> { id }, poll -> nil or the estimate), a new area and
 -- pause / resume / delete (send -> { id }, poll uiAreaResult -> nil or { ok, error }), the list (uiAreas).
 local areaId = 0

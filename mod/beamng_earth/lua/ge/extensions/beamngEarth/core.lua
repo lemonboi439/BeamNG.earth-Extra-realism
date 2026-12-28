@@ -2039,6 +2039,12 @@ local function onMessage(msg)
   elseif t == 'cache_map_result' then
     -- the map's cache view: a grid of levels for the asked box (EarthMap.vue polls takeCacheMap)
     if msg.id then M._cacheMapResults = { [msg.id] = msg } end
+  elseif t == 'pregen_query_result' then
+    -- Map Builder (EarthPregen.vue; server pregen.py): the geotile grid view
+    if msg.id then M._pregenQueries = { [msg.id] = msg } end
+  elseif t == 'pregen_result' then
+    -- Map Builder actions: selection, pregen start / cmd, fixed map build / pack
+    if msg.id then M._pregenResults = { [msg.id] = msg } end
   elseif t == 'map_tiles_ready' then
     -- a world map tile file is written (settings.mapTiles: the map polls every 250 ms while it misses tiles)
   elseif t == 'traffic_tile' or t == 'traffic_drop' or t == 'traffic_far_tile' or t == 'traffic_far_drop' then
@@ -4642,6 +4648,70 @@ function M.areasState()
 end
 function M.takeCacheMap(id)
   local all = M._cacheMapResults or {}
+  local r = all[id]
+  all[id] = nil
+  return r
+end
+
+-- Map Builder / pregen (server pregen.py; EarthPregen.vue): the geotile grid view, square selection, pregen start /
+-- pause / resume / delete, fixed map build / expand / activate / delete. Answers: pregen_query_result (takePregenQuery)
+-- and pregen_result (takePregenResult); both carry the status fields (selection, area, pack, packs).
+function M.requestPregenQuery(id, x0, y0, x1, y1)
+  if not net.isConnected() then return false end
+  M._pregenQueries = {}
+  net.send({ type = 'pregen_query', id = id, x0 = x0, y0 = y0, x1 = x1, y1 = y1 })
+  return true
+end
+function M.takePregenQuery(id)
+  local all = M._pregenQueries or {}
+  local r = all[id]
+  all[id] = nil
+  return r
+end
+function M.pregenSelectTiles(id, x0, y0, x1, y1)
+  if not net.isConnected() then return false end
+  M._pregenResults = {}
+  net.send({ type = 'pregen_select', id = id, x0 = x0, y0 = y0, x1 = x1, y1 = y1 })
+  return true
+end
+function M.pregenSelectBox(id, s, w, n, e)
+  if not net.isConnected() then return false end
+  M._pregenResults = {}
+  net.send({ type = 'pregen_select', id = id, s = s, w = w, n = n, e = e })
+  return true
+end
+function M.pregenClear(id)
+  if not net.isConnected() then return false end
+  M._pregenResults = {}
+  net.send({ type = 'pregen_select', id = id, clear = true })
+  return true
+end
+function M.pregenStart(id, name, fastOn)
+  if not net.isConnected() then return false end
+  M._pregenResults = {}
+  net.send({ type = 'pregen_start', id = id, name = name or '', fast = fastOn ~= false })
+  return true
+end
+function M.pregenCmd(id, op)
+  if not net.isConnected() then return false end
+  M._pregenResults = {}
+  net.send({ type = 'pregen_cmd', id = id, op = tostring(op or '') })
+  return true
+end
+function M.pregenBuild(id, name, expand)
+  if not net.isConnected() then return false end
+  M._pregenResults = {}
+  net.send({ type = 'pregen_build', id = id, name = name or '', expand = expand == true })
+  return true
+end
+function M.pregenPack(id, pack, op)
+  if not net.isConnected() then return false end
+  M._pregenResults = {}
+  net.send({ type = 'pregen_pack', id = id, pack = tostring(pack or ''), op = tostring(op or '') })
+  return true
+end
+function M.takePregenResult(id)
+  local all = M._pregenResults or {}
   local r = all[id]
   all[id] = nil
   return r

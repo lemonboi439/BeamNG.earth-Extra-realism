@@ -44,6 +44,9 @@
     <!-- Add-ons: the page is the add-ons' own view (EarthAddons.vue) -->
     <EarthAddons v-if="category.addons" />
 
+    <!-- Map Builder / pregen: the page is its own map view (EarthPregen.vue) -->
+    <EarthPregen v-if="category.pregen" />
+
     <template v-for="item in rows" :key="item.id">
     <BngRow
       class="earth-row"
@@ -193,6 +196,7 @@ import {
 } from "./earthSettingsStore.js"
 import { CONTRIBUTORS } from "./contributors.js"
 import EarthAddons from "./EarthAddons.vue"
+import EarthPregen from "./EarthPregen.vue"
 
 const props = defineProps({
   page: { type: String, default: "Graphics" },     // the page's name (settingsSchema's)

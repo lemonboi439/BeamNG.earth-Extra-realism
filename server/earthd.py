@@ -101,6 +101,7 @@ import credits as creditsmod  # noqa: E402
 import secrossings  # noqa: E402
 import covermap as covermapmod  # noqa: E402
 import areas as areasmod  # noqa: E402
+import pregen as pregenmod  # noqa: E402
 import surface as surfacemod  # noqa: E402
 import navgraph as navgraphmod  # noqa: E402
 import distanttraffic          # noqa: E402
@@ -1872,6 +1873,7 @@ class Server:
         self.covermap = None            # the map's cache view (covermap.CoverMap; main_async, with a Cache)
         self.perf = perfstats.Collector()   # the anonymous performance data of the reports (telemetry.py, perfstats.py)
         self.areas = None               # saved areas downloaded ahead (areas.Areas; main_async, with a Cache)
+        self.pregen = None              # Map Builder / fixed maps (pregen.Pregen; main_async, with a Cache)
         self.fast_pool = None           # the saved areas' fast mode: its own road processes (fast_precache)
         self.make_fast_pool = None      # n -> such a pool (main_async: the road pool's initializer), or None
         self.late = None                # latework.LateWork (start_late: road content built short, built again later)
@@ -3485,6 +3487,10 @@ class Server:
         when the anchor is gone. Worker threads (roads.GeoTracker)."""
         anchor = self.anchors.get(aid)
         if anchor is None or self.mapdata is None or self.road_pool is None or Server.is_abandoned(self, aid):
+            return None
+        # (a fixed map's gate: while a built fixed map is active, driving outside it loads no new chunks)
+        pg = getattr(self, "pregen", None)
+        if pg is not None and pg.active_pack() is not None and not pg.allows(gx, gy):
             return None
         # (an anchor shown from an older version: that version's content and skin, or nothing yet (None: asked again),
         # never the current one's beside it: Connection.stale_run)
@@ -10709,6 +10715,73 @@ class Connection:
             None, self.s.areas.command, area, op)
         self.send(self.s.areas_message({"id": msg.get("id"), "ok": bool(ok)}))
 
+    # --- Map Builder / pregen (pregen.py): map view, square selection, pregen, fixed map packs -------------------
+    async def pregen_query(self, msg):
+        """{"id", "x0", "y0", "x1", "y1"} -> pregen_query_result {id, z, x0, y0, w, h, cells, status..., "error"?}."""
+        pg = getattr(self.s, "pregen", None)
+        out = {"type": "pregen_query_result", "id": msg.get("id")}
+        if pg is None:
+            out["error"] = "Map Builder needs the download cache"
+        else:
+            try:
+                out.update(await asyncio.get_running_loop().run_in_executor(
+                    None, pg.query, msg.get("x0"), msg.get("y0"), msg.get("x1"), msg.get("y1")))
+            except Exception as e:
+                out["error"] = str(e)[:200]
+        self.send(out)
+
+    async def _pregen_action(self, msg, fn, *args):
+        pg = getattr(self.s, "pregen", None)
+        out = {"type": "pregen_result", "id": msg.get("id")}
+        if pg is None:
+            out["error"] = "Map Builder needs the download cache"
+        else:
+            try:
+                out.update(await asyncio.get_running_loop().run_in_executor(None, fn, *args))
+            except Exception as e:
+                out["error"] = f"{type(e).__name__}: {e}"[:200]
+        self.send(out)
+
+    async def pregen_select(self, msg):
+        """{"id", "x0", "y0", "x1", "y1"} (geotiles) or {"id", "s", "w", "n", "e"} (a lat/lon box), or {"id",
+        "clear": true} -> pregen_result {id, status fields, "error"?}."""
+        pg = getattr(self.s, "pregen", None)
+        if pg is None:
+            return await self._pregen_action(msg, lambda: None)
+        if msg.get("clear") is True:
+            return await self._pregen_action(msg, pg.clear_selection)
+        if msg.get("s") is not None:
+            return await self._pregen_action(msg, pg.select_box, msg.get("s"), msg.get("w"), msg.get("n"), msg.get("e"))
+        return await self._pregen_action(msg, pg.select, msg.get("x0"), msg.get("y0"), msg.get("x1"), msg.get("y1"))
+
+    async def pregen_start(self, msg):
+        """{"id", "name"?, "fast"?} -> pregen_result: start pregen of the selected clump (a world-mode area)."""
+        pg = getattr(self.s, "pregen", None)
+        if pg is None:
+            return await self._pregen_action(msg, lambda: None)
+        return await self._pregen_action(msg, pg.start, msg.get("name") or "", msg.get("fast") is not False)
+
+    async def pregen_cmd(self, msg):
+        """{"id", "op": pause | resume | delete} -> pregen_result."""
+        pg = getattr(self.s, "pregen", None)
+        if pg is None:
+            return await self._pregen_action(msg, lambda: None)
+        return await self._pregen_action(msg, pg.cmd, msg.get("op"))
+
+    async def pregen_build(self, msg):
+        """{"id", "name"?, "expand"?} -> pregen_result: build (and activate) a fixed map from the built selection."""
+        pg = getattr(self.s, "pregen", None)
+        if pg is None:
+            return await self._pregen_action(msg, lambda: None)
+        return await self._pregen_action(msg, pg.build, msg.get("name") or "", msg.get("expand") is True)
+
+    async def pregen_pack(self, msg):
+        """{"id", "pack", "op": activate | delete} -> pregen_result."""
+        pg = getattr(self.s, "pregen", None)
+        if pg is None:
+            return await self._pregen_action(msg, lambda: None)
+        return await self._pregen_action(msg, pg.pack_cmd, msg.get("pack"), msg.get("op"))
+
     def _far(self):
         """The far state machine (made on first use by a Connection made without __init__: the tests)."""
         f = self.__dict__.get("far")
@@ -11362,6 +11435,18 @@ class Connection:
             self.spawn(self.area_add(msg))
         elif kind == "area_cmd":                # a saved area paused, resumed or deleted
             self.spawn(self.area_cmd(msg))
+        elif kind == "pregen_query":            # Map Builder: the geotile grid view
+            self.spawn(self.pregen_query(msg))
+        elif kind == "pregen_select":           # Map Builder: square selection (connected clump)
+            self.spawn(self.pregen_select(msg))
+        elif kind == "pregen_start":            # Map Builder: pregen the selected clump (world area)
+            self.spawn(self.pregen_start(msg))
+        elif kind == "pregen_cmd":              # Map Builder: pause / resume / delete the pregen
+            self.spawn(self.pregen_cmd(msg))
+        elif kind == "pregen_build":            # Map Builder: build / expand the fixed map pack
+            self.spawn(self.pregen_build(msg))
+        elif kind == "pregen_pack":             # Map Builder: activate / delete a fixed map pack
+            self.spawn(self.pregen_pack(msg))
         elif kind == "preload_place":           # a destination picked on the map: loaded before the teleport
             self.preload_place(msg)
         elif kind == "stations":                # the station finder: the map's layers, Nearest (stationindex.py)
@@ -14337,6 +14422,10 @@ async def main_async(args, restart=None):
         server.areas = areasmod.Areas(args.cache_dir, server, notify=areas_changed).start()
     except Exception as e:      # (no saved areas; never the server)
         log.warning("saved areas: %s", e)
+    try:            # Map Builder / pregen (pregen.py): selections, world pregen, fixed map packs
+        server.pregen = pregenmod.Pregen(args.cache_dir, server, notify=areas_changed)
+    except Exception as e:
+        log.warning("map builder: %s", e)
     try:            # the map's cache view: its index built in the background from the cache's keys (covermap.py)
         server.disk_cache = disk            # (net_note: a drive short of its free reserve, cache.disk_short)
         server.covermap = covermapmod.CoverMap(disk, args.cache_dir, mapdata if args.roads == "on" else None,

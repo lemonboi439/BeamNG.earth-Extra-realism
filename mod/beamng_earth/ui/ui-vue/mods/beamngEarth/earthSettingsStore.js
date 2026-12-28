@@ -307,6 +307,13 @@ export const settingsSchema = [
     ],
   },
   {
+    // Map Builder / pregen (EarthPregen.vue, server pregen.py): the world map with the geotile grid, square selection,
+    // pregen of the selected clump and fixed-map packs; no settings rows of its own
+    name: "Map Builder", label: "settings.page.mapBuilder",
+    pregen: true,
+    items: [],
+  },
+  {
     // third-party add-ons (EarthAddons.vue, earthAddonsStore.js): the page is the add-ons' own view, no settings rows
     name: "Add-ons", label: "settings.page.addons",
     addons: true,
@@ -362,7 +369,7 @@ export const settingsSchema = [
 // Each page's icon (the pause menu's side buttons take the icon's name, LayoutMenu's tabs the icon) and its button id
 // (the first keeps the old Mods-tab button's id: settings.lua M.BUTTON_ID, pageExists)
 export const PAGE_ICONS = { Graphics: "eyeOutlineOpened", World: "globe", Weather: "weather", "Air traffic": "globe", Experimental: "test", Interface: "cogOutline",
-  Multiplayer: "peopleOutline", Storage: "floppyDisk", "Add-ons": "puzzleModule", Feedback: "bug", About: "info",
+  Multiplayer: "peopleOutline", Storage: "floppyDisk", "Map Builder": "globe", "Add-ons": "puzzleModule", Feedback: "bug", About: "info",
   Developer: "code" }
 // (a name with a space, "Air traffic": a dash in its id)
 export const pageId = (name, i) => i === 0 ? "beamngEarth-settings" : "beamngEarth-settings-" + name.toLowerCase().replace(/[^a-z0-9-]+/g, "-")
