@@ -33,6 +33,7 @@ docs/research/ortho/
 
 # install.py / tools/package.py output
 .venv/
+.venv-build/
 .beamng_earth.json
 dist/
 native/earthfast/target/
