@@ -98,6 +98,20 @@ FOLLOW_CLASS_SIGMA_M = {"primary": 12.0, "secondary": 9.0, "tertiary": 6.0, "unc
                         "residential": 4.0, "service": 4.0, "living_street": 4.0}
 FOLLOW_LINK_SIGMA_M = 8.0   # a slip road's (SIGMA_M otherwise)
 FOLLOW_MEDIAN_M = 8.0
+# (2026-12-29) With FOLLOW_ON on fine (lidar) elevation a Gaussian still flattened the land's own crests and dips: a
+# 40-100 m hill lost up to 45 % of its height even at the shorter FOLLOW_CLASS_SIGMA_M, and the median/Gaussian pair
+# spread a bridge deck's spike into a hump. Built roads there now use shape_profile instead, a shape-preserving
+# Savitzky-Golay quadratic fit (a constant grade and the ends' heights kept exactly, a hill's crest kept to a few cm)
+# after a two-scale chord-deviation despike that removes a bridge-deck spike fully. Half the window in metres by class
+# (the filter looks this far either side; the full window is twice this plus one sample: 10 m residential, 14 m
+# tertiary, 18 m primary/secondary/link, 26 m motorway/trunk). A Gaussian is only kept for coarse elevation, dirt
+# roads and FOLLOW_ON off (profile_sigma/profile_median above are unchanged there, and the dirt/coarse callers use
+# them as before).
+FOLLOW_HALF_M = {"motorway": 12.0, "trunk": 12.0, "primary": 8.0, "secondary": 8.0, "tertiary": 6.0,
+                 "unclassified": 6.0, "residential": 4.0, "service": 4.0, "living_street": 4.0}
+FOLLOW_LINK_HALF_M = 8.0    # a slip road's (shorter than its motorway's, tighter curves)
+SPIKE_PASSES = ((2, 0.55), (4, 1.3))    # (half span in samples at PROFILE_STEP, chord-deviation threshold m)
+SPIKE_MAX_M = max(k for k, _thr in SPIKE_PASSES) * PROFILE_STEP      # m either side the despike reads
 DIRT_MEDIAN_M = 10.0        # (tracks keep their small real bumps)
 RAIL_GRADE_ON = os.environ.get("BNE_RAIL_GRADE", "1") != "0"    # the ground laid to the railways' bed (railways.py)
 RAIL_TAG = "rail:"
@@ -854,6 +868,79 @@ def smooth_profile(z, step, sigma):
     return fast._ef.smooth_profile(np.ascontiguousarray(z, np.float64), float(step), float(sigma))
 
 
+_SG_CACHE = {}
+
+
+def _savgol_weights(half):
+    """(2 half + 1,) quadratic Savitzky-Golay smoothing weights (the centre row of the least-squares fit). Pure."""
+    w = _SG_CACHE.get(half)
+    if w is None:
+        m = float(half)
+        i = np.arange(-half, half + 1, dtype=np.float64)
+        den = (2.0 * m - 1.0) * (2.0 * m + 1.0) * (2.0 * m + 3.0)
+        w = (3.0 * (3.0 * m * m + 3.0 * m - 1.0) - 15.0 * i * i) / den
+        _SG_CACHE[half] = w
+    return w
+
+
+def _odd_extend(z, k):
+    """z with k samples past each end continued by odd reflection (2 z[0] - z[j]); farther than the profile reaches,
+    the straight line through its ends (as smooth_profile's kernel does). A linear ramp stays a linear ramp. Pure."""
+    n = len(z)
+    j = np.arange(1, k + 1, dtype=np.int64)
+    left = 2.0 * z[0] - z[np.minimum(j, n - 1)]
+    right = 2.0 * z[-1] - z[np.maximum(n - 1 - j, 0)]
+    far = j >= n
+    if far.any() and n > 1:
+        grade = (z[-1] - z[0]) / (n - 1)
+        left[far] = z[0] - grade * j[far]
+        right[far] = z[-1] + grade * j[far]
+    return np.concatenate((left[::-1], z, right))
+
+
+def despike_profile(z, step=PROFILE_STEP, passes=SPIKE_PASSES):
+    """Remove narrow spikes from a profile (a bridge deck left in elevation data where it crosses over a road, GitHub
+    #271: 8.5 m up over 3 samples 6 m long): each sample is compared with the midpoint of the chord across it; a run
+    more than the threshold off the chord is replaced by the line between the good samples either side. The ends are
+    never moved (a part meets the next at one height) and a hill or dip broader than the chord passes untouched.
+    Thresholds scale with the square of the sample spacing (the chord deviation of a curve). Pure."""
+    z = np.asarray(z, np.float64)
+    n = len(z)
+    if n < 5:
+        return z.copy()
+    out = z.copy()
+    scale = (float(step) / PROFILE_STEP) ** 2
+    for k, thr in passes:
+        if n < 2 * k + 3:
+            continue
+        ext = _odd_extend(out, k)
+        chord = 0.5 * (ext[:n] + ext[2 * k:2 * k + n])
+        bad = np.abs(out - chord) > thr * scale
+        bad[0] = bad[-1] = False
+        if bad.any():
+            good = np.flatnonzero(~bad)
+            if len(good) >= 2:
+                out = np.interp(np.arange(n, dtype=np.float64), good.astype(np.float64), out[good])
+    return out
+
+
+def shape_profile(z, step, half_m):
+    """Shape-preserving smoothing of a road profile on fine elevation (`step` m between samples, half window `half_m`
+    m either side): despike_profile, then a quadratic Savitzky-Golay fit over the window, continued past the ends by
+    odd reflection so the ends keep their heights and a constant grade stays linear to the millimetre. A crest or dip
+    tens of metres long keeps its height (a Gaussian of the same width flattened it); white noise still falls to a few
+    cm. Pure."""
+    z = np.asarray(z, np.float64)
+    n = len(z)
+    if n < 3:
+        return z.copy()
+    half = min(max(1, int(round(float(half_m) / float(step)))), max(1, (n - 1) // 2))
+    z = despike_profile(z, step)
+    w = _savgol_weights(half)
+    ext = _odd_extend(z, half)
+    return np.convolve(ext, w[::-1], mode="valid")
+
+
 def resample(xy, step):
     """Points every `step` m along a polyline (xy (k, 2)), the last point kept, and their arc lengths."""
     import fast
@@ -1102,7 +1189,7 @@ def plan_roads(frame, parts, elev, abut=None, ext=None, pins=None, cuts=True, co
                 bank_side.append(resample(np.asarray(out, np.float64), step)[0][1:])
                 # Extra bank geometry must not change longitudinal DEM sampling
                 # or the bridge solver's established approach/underpass profiles.
-                reach = 3.0 * profile_sigma(spec, coarse) + PROFILE_STEP
+                reach = profile_reach(spec, coarse)
                 arc = np.r_[0., np.cumsum(dnp.norm(np.diff(out, axis=0), axis=1))]
                 if arc[-1] > reach + 1e-8:
                     out = np.vstack([np.asarray(out)[arc < reach], _point_along(out, reach)])
@@ -1344,7 +1431,9 @@ def profile_median(spec):
 
 
 def profile_sigma(spec, coarse=False):
-    """m: the profile smoothing of a road of this spec (coarse: on the coarse global elevation, plan_roads)."""
+    """m: the profile smoothing of a road of this spec (coarse: on the coarse global elevation, plan_roads). With
+    FOLLOW_ON on fine elevation a built road's profile is shape_profile'd instead (profile_half); coarse elevation
+    keeps the longer Gaussian even with FOLLOW_ON (its 30 m cells' noise is not real hills)."""
     if spec.kind not in roadsmod.BUILT:
         if coarse:
             return max(DIRT_SIGMA_COARSE_M, DIRT_SIGMA_M)
@@ -1356,11 +1445,30 @@ def profile_sigma(spec, coarse=False):
             return max(SIGMA_M, CLASS_SIGMA_M.get(spec.cls, SIGMA_M))
         return DIRT_SIGMA_MINOR_M        # a track keeps more of the ground's own shape
     link = getattr(spec, "link", False)
-    if FOLLOW_ON and spec.cls not in ("motorway", "trunk"):
+    if FOLLOW_ON and not coarse and spec.cls not in ("motorway", "trunk"):
         return FOLLOW_LINK_SIGMA_M if link else FOLLOW_CLASS_SIGMA_M.get(spec.cls, FOLLOW_CLASS_SIGMA_M["service"])
     if spec.cls in MAJOR_CLASSES and not link:
         return max(SIGMA_M, SIGMA_MAJOR_M)
     return max(SIGMA_M, CLASS_SIGMA_M.get(spec.cls, SIGMA_M)) if not link else SIGMA_M
+
+
+def profile_half(spec):
+    """m: half the window of shape_profile for a built road of this spec on fine elevation with FOLLOW_ON (the
+    shape-preserving replacement for the median + Gaussian; see FOLLOW_HALF_M). A link takes FOLLOW_LINK_HALF_M (a
+    motorway's slip road is shorter and curves tighter than the motorway)."""
+    if getattr(spec, "link", False):
+        return FOLLOW_LINK_HALF_M
+    return FOLLOW_HALF_M.get(spec.cls, FOLLOW_HALF_M["residential"])
+
+
+def profile_reach(spec, coarse=False):
+    """m past a part's ends plan_roads samples along the road it goes on (Grader._extensions): the support of the
+    filter that reads the profile. The Gaussian reaches 3 sigma; shape_profile reads only its half window and the
+    despike's SPIKE_MAX_M either side (a motorway's extension fell from 122 m to 14 m a side: less DEM sampled for a
+    profile that cannot see it)."""
+    if FOLLOW_ON and not coarse and spec.kind in roadsmod.BUILT:
+        return max(SPIKE_MAX_M, profile_half(spec)) + PROFILE_STEP
+    return 3.0 * profile_sigma(spec, coarse) + PROFILE_STEP
 
 
 # strength of a minor dirt road's damage (1: as below). Off by default: its 3-4 cm potholes every ~5 m across the
@@ -1513,8 +1621,13 @@ def _plan(xy, z, spec, abut=(False, False), ext=(0, 0), step=PROFILE_STEP, bank_
     between the samples. bank_xy: the matching extended geometry, trimmed after the curvature/runoff pass. banked
     False: level across (a roundabout's ring)."""
     built = spec.kind in roadsmod.BUILT
-    zs = smooth_profile(median_profile(z, step, profile_median(spec)), step,
-                        profile_sigma(spec, coarse))[ext[0]:len(z) - ext[1]]
+    if FOLLOW_ON and not coarse and built:
+        # (shape-preserving on fine elevation: keeps the land's hills, dips and grades and removes a bridge-deck spike;
+        # coarse global elevation, dirt roads and FOLLOW_ON off keep the median + Gaussian)
+        zs = shape_profile(z, step, profile_half(spec))[ext[0]:len(z) - ext[1]]
+    else:
+        zs = smooth_profile(median_profile(z, step, profile_median(spec)), step,
+                            profile_sigma(spec, coarse))[ext[0]:len(z) - ext[1]]
     bumps = dirt_bumps(xy, spec, len(z), ext, step, rough)
     if bumps is not None:                       # (not smoothed again: a pothole's edge is sharp, that is the point)
         damage = bumps[ext[0]:len(z) - ext[1]].copy()

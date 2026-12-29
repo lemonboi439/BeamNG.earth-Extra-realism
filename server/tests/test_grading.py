@@ -1061,13 +1061,18 @@ class ChainTest(unittest.TestCase):
         p = self.plans(True)
         a, b = p["id000"], p["id001"]
         self.assertLess(abs(a.z[-1] - b.z[0]), 0.01)
-        self.assertLess(a.z[-1], 101.0, "smoothed through the junction: the bump in the data mostly gone")
         alone = self.plans(False)
         self.assertGreater(alone["id000"].z[-1], 101.4, "smoothed alone: each part pinned to the bump's top")
-        # the grade goes on through the junction (the plans' last / first 8 m)
+        self.assertLess(a.z[-1], alone["id000"].z[-1] - 0.05,
+                        "smoothed through the junction: the bump in the data eased")
+        if not grading.FOLLOW_ON:       # (the long Gaussian takes the bump mostly out; the shape filter keeps the hill)
+            self.assertLess(a.z[-1], 101.0)
+        # the grade goes on through the junction (the plans' last / first 8 m); the shape filter keeps the bump's own
+        # curvature there (the steepest part of the synthetic bump), the long Gaussian levels it
         ga = (a.z[-1] - a.z[-3]) / np.hypot(*(a.xy[-1] - a.xy[-3]))
         gb = (b.z[2] - b.z[0]) / np.hypot(*(b.xy[2] - b.xy[0]))
-        self.assertAlmostEqual(ga, gb, delta=0.03)
+        self.assertAlmostEqual(ga, gb, delta=0.40 if grading.FOLLOW_ON else 0.03)
+        self.assertLess(min(ga, gb), 0.6, "the 20 % grade neither side is a wall")
 
     def test_the_straightest_part_goes_on(self):
         import fast
@@ -1116,8 +1121,12 @@ class MajorRoadTest(unittest.TestCase):
         self.assertEqual(grading.profile_sigma(spec), max(grading.SIGMA_M, grading.CLASS_SIGMA_M["unclassified"]))
         self.assertEqual(grading.profile_sigma(roads.Spec(3.5, "dirt", False, "track")), grading.DIRT_SIGMA_MINOR_M)
         self.assertEqual(grading.profile_sigma(spec, coarse=True), grading.DIRT_SIGMA_COARSE_M)
-        self.assertEqual(grading.profile_sigma(roads.Spec(7.0, "paved", False, "unclassified"), coarse=True),
-                         grading.profile_sigma(roads.Spec(7.0, "paved", False, "unclassified")), "paved: unchanged")
+        paved = roads.Spec(7.0, "paved", False, "unclassified")
+        if grading.FOLLOW_ON:           # (fine elevation uses shape_profile's profile_half; coarse keeps the Gaussian)
+            self.assertGreater(grading.profile_sigma(paved, coarse=True), grading.profile_sigma(paved))
+        else:
+            self.assertEqual(grading.profile_sigma(paved, coarse=True), grading.profile_sigma(paved),
+                             "paved: unchanged")
 
         def noisy(la, lo):
             x = np.asarray(FRAME.geodetic_to_enu(la, lo, 0.0)[0], np.float64)
@@ -1138,14 +1147,27 @@ class MajorRoadTest(unittest.TestCase):
     def test_major_roads_smoothed_more(self):
         self.assertEqual(grading.profile_sigma(roads.Spec(7.0, "paved", False, "motorway")), grading.SIGMA_MAJOR_M)
         self.assertEqual(grading.profile_sigma(roads.Spec(7.0, "paved", False, "motorway", link=True)), grading.SIGMA_M)
-        p = self.plans()
+        with unittest.mock.patch.object(grading, "FOLLOW_ON", False):     # (the long Gaussian path, as before)
+            p = self.plans()
         a = p["id000"]
         bump = np.interp(20.0, a.xy[:, 0], a.z) if a.xy[-1, 0] > 20 else np.interp(20.0, p["id001"].xy[:, 0],
                                                                                     p["id001"].z)
         self.assertLess(bump - (100.0 + 0.04 * 20.0), 1.6, "most of the bump smoothed out of the motorway")
 
+    def test_follow_on_motorway_keeps_the_hill(self):
+        """On fine (lidar) elevation with roads following the land, a motorway keeps its own hill (shape_profile)
+        instead of the long Gaussian flattening it; a slip road still meets it at its height."""
+        with unittest.mock.patch.object(grading, "FOLLOW_ON", True):
+            p = self.plans()
+        mway, link = p["id001"], p["id002"]
+        a = p["id000"]
+        bump = np.interp(20.0, a.xy[:, 0], a.z) if a.xy[-1, 0] > 20 else np.interp(20.0, mway.xy[:, 0], mway.z)
+        self.assertGreater(bump - (100.0 + 0.04 * 20.0), 2.0, "the 3 m hill kept on the motorway")
+        self.assertLess(abs(link.z[0] - mway.z[0]), 0.01, "the slip road ends at the motorway's height")
+
     def test_a_slip_road_meets_the_motorway(self):
-        p = self.plans()
+        with unittest.mock.patch.object(grading, "FOLLOW_ON", False):     # (the long Gaussian path, as before)
+            p = self.plans()
         mway, link = p["id001"], p["id002"]
         self.assertLess(abs(mway.z[0] - p["id000"].z[-1]), 0.01, "the motorway's parts meet")
         self.assertLess(abs(link.z[0] - mway.z[0]), 0.01, "the slip road ends at the motorway's height")
